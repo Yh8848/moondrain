@@ -3,6 +3,7 @@
 priv enum Token {
   Literal(String)
   Number
+  IPv4
   Any
 }
 
@@ -23,7 +24,9 @@ fn is_integer(word : String) -> Bool {
 
 ///|
 fn mask(word : String) -> Token {
-  if is_integer(word) {
+  if is_ipv4(word) {
+    IPv4
+  } else if is_integer(word) {
     Number
   } else {
     Literal(word)

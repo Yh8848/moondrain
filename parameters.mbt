@@ -17,7 +17,7 @@ fn Cluster::event(self : Cluster, words : Array[String]) -> Event {
   let parameters = []
   for index, token in self.tokens {
     match token {
-      Number | Any => parameters.push({ index, value: words[index], })
+      Number | IPv4 | Any => parameters.push({ index, value: words[index], })
       Literal(_) => ()
     }
   }
