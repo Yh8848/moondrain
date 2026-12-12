@@ -1,8 +1,19 @@
 # MoonDrain
 
-MoonDrain 计划用 MoonBit 实现面向单行文本日志的流式模板挖掘库和命令行工具。当前处于 2026 年 12 月 MoonBit 黑客松申报阶段。
+MoonDrain 是面向单行文本日志的 MoonBit 流式模板挖掘项目。当前仓库提供 2026 年 12 月 MoonBit 黑客松申报原型，可逐行学习、提取原始参数、统计频次和只读匹配。
 
-## 预期行为
+## 运行申报原型
+
+在仓库根目录运行以下命令。本地验证使用 MoonBit `0.1.20261126`。
+
+```sh
+moon test --target wasm-gc
+moon run cmd/demo --target wasm-gc
+```
+
+演示会输出订单模板的累计次数和参数，再分别打印一条已知日志和一条未知日志。库入口为 `Engine::new`、`Engine::learn_event`、`Engine::match_line` 和 `Engine::summaries`。
+
+## 订单日志示例
 
 ```text
 User 1024 completed order 8301 in 125 ms
@@ -10,7 +21,11 @@ User 2048 completed order 9302 in 238 ms
 User 4096 completed order 7612 in 162 ms
 ```
 
-预期归为模板 `User <*> completed order <*> in <*> ms`，计数为 3。第三条日志的原始参数依次为 `4096`、`7612`、`162`。
+示例归为模板 `User <*> completed order <*> in <*> ms`，计数为 3。第三条日志的原始参数依次为 `4096`、`7612`、`162`。
+
+## 原型行为
+
+原型按 token 数量索引候选，参数掩码识别独立的有符号整数和 IPv4。训练相似度以同位置相等的 token 数除以总 token 数，泛化通配符不计入分子。同分时选择最早创建的候选。只读匹配要求常量及掩码类型相符，泛化位置接受一个 token，多个匹配中优先选择约束位置更多的模板。汇总按次数降序排列，同频按模板 ID 升序排列。
 
 ## 计划范围
 
