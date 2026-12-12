@@ -76,7 +76,13 @@ fn choose_cluster(
 ///|
 /// Learn one line. Blank lines return None and consume no ID.
 pub fn Engine::learn(self : Engine, line : String) -> ClusterInfo? {
-  let input = tokenize(line).map(mask)
+  self
+  .learn_tokens(tokenize(line).map(mask))
+  .map(fn(cluster) { cluster.info() })
+}
+
+///|
+fn Engine::learn_tokens(self : Engine, input : Array[Token]) -> Cluster? {
   if input.is_empty() {
     return None
   }
@@ -97,13 +103,13 @@ pub fn Engine::learn(self : Engine, line : String) -> ClusterInfo? {
         }
       }
       cluster.count += 1
-      Some(cluster.info())
+      Some(cluster)
     }
     None => {
       let cluster = { id: self.next_id, tokens: input, count: 1, }
       self.next_id += 1
       candidates.push(cluster)
-      Some(cluster.info())
+      Some(cluster)
     }
   }
 }
