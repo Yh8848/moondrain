@@ -2,7 +2,7 @@
 'use strict';
 
 const { createReadStream } = require('node:fs');
-const { mkdtemp, readFile, rename, rm, writeFile } = require('node:fs/promises');
+const { mkdtemp, readFile, rename, rm, writeFile, stat } = require('node:fs/promises');
 const { once } = require('node:events');
 const { dirname, join, resolve } = require('node:path');
 const { createInterface } = require('node:readline');
@@ -70,6 +70,13 @@ async function saveModel(path, json) {
   }
 }
 
+async function loadModel(bridge, path) {
+  if ((await stat(path)).size > 64 * 1024 * 1024) throw new Error('model exceeds 64 MiB');
+  const engine = bridge.restore(await readFile(path, 'utf8'));
+  if (engine == null) throw new Error(`invalid or unsupported model: ${path}`);
+  return engine;
+}
+
 async function run(args) {
   const [command, ...flags] = args;
   if (command === undefined || command === '--help' || flags.includes('--help')) {
@@ -97,8 +104,7 @@ async function run(args) {
 
   let engine;
   if (['inspect', 'export', 'validate', 'explain', 'match', 'diff', 'stats'].includes(command) || values.resume) {
-    engine = bridge.restore(await readFile(values.model, 'utf8'));
-    if (engine == null) throw new Error(`invalid or unsupported model: ${values.model}`);
+    engine = await loadModel(bridge, values.model);
   } else {
     const create = values.config ? bridge.configure : bridge.create;
     engine = create(
@@ -113,8 +119,7 @@ async function run(args) {
 
   if (command === 'diff') {
     if (!values.other) throw new Error('--other FILE is required');
-    const other = bridge.restore(await readFile(values.other, 'utf8'));
-    if (other == null) throw new Error('invalid comparison model');
+    const other = await loadModel(bridge, values.other);
     await emit(bridge.diff(engine, other));
     return;
   }

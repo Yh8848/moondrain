@@ -3,7 +3,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
-const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
+const { mkdtempSync, readFileSync, rmSync, writeFileSync, truncateSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 
@@ -51,6 +51,8 @@ test('train, resume, inspect, and match through the CLI', () => {
     assert.equal(readFileSync(model, 'utf8'), before);
     writeFileSync(model, '{"version":');
     assert.match(run(['inspect', '--model', model]).stderr, /invalid or unsupported model/);
+    truncateSync(model, 67108865);
+    assert.match(run(['inspect', '--model', model]).stderr, /exceeds 64 MiB/);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

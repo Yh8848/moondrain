@@ -1,6 +1,6 @@
 'use strict';
 const { spawnSync } = require('node:child_process');
-const { mkdtempSync, rmSync, writeFileSync, readFileSync } = require('node:fs');
+const { mkdtempSync, rmSync, writeFileSync, readFileSync, truncateSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
 const assert = require('node:assert/strict');
@@ -43,6 +43,8 @@ try {
     'HTTP GET /users 200\nHTTP GET /users 500'));
   assert.equal(protectedReport.length, 2);
   run(['analyze', '--config', config], 'x'.repeat(101), 1);
+  truncateSync(model, 67108865);
+  run(['inspect', '--model', model], '', 1);
   console.log('Native CLI training, stdin, files, restore, explain, and validation passed');
 } finally {
   rmSync(directory, { recursive: true, force: true });

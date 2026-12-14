@@ -21,6 +21,16 @@ async fn output(value : Json) -> Unit {
 }
 
 ///|
+async fn load_model(path : String) -> @moondrain.Engine {
+  if @fs.file_size(path) > 67108864L {
+    raise Usage("model exceeds 64 MiB")
+  }
+  @moondrain.Engine::restore(
+    @json.parse(@fs.read_text(path), reject_duplicate_keys=true),
+  )
+}
+
+///|
 async fn run(args : Array[String]) -> Unit {
   if args.is_empty() || args[0] == "--help" {
     @stdio.stdout.text.write(
@@ -90,9 +100,7 @@ async fn run(args : Array[String]) -> Unit {
         }
       }
     }
-    @moondrain.Engine::restore(
-      @json.parse(@fs.read_text(model), reject_duplicate_keys=true),
-    )
+    load_model(model)
   } else {
     let threshold = match options.get("threshold") {
       Some(value) => @json.from_json(@json.parse(value))
@@ -121,9 +129,7 @@ async fn run(args : Array[String]) -> Unit {
     guard options.get("other") is Some(path) else {
       raise Usage("--other is required")
     }
-    let other = @moondrain.Engine::restore(
-      @json.parse(@fs.read_text(path), reject_duplicate_keys=true),
-    )
+    let other = load_model(path)
     output(@json.ToJson::to_json(engine.diff(other)))
     return
   }

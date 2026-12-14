@@ -37,4 +37,6 @@ CLI 用 --config examples/preprocessing.json 加载同一 Settings。配置按�
 
 版本 2 在版本 1 的模板、路由、配置和计数之外增加 settings。加载版本 1 时采用默认预处理配置。无法识别的版本、重复 ID、非法计数、路径与模板不一致或超分支限制的模型会返回错误。核心 restore 接受 JSON 值，文本解析与重复键检查由调用方负责。
 
+两个 CLI 在读取模型前检查文件大小，上限为 64 MiB。该检查适用于本地单写入者文件，不提供并发修改下的事务隔离。
+
 Int64 训练时钟及 processed 在 JSON 中使用十进制字符串，以保持跨后端精度。模板 ID 和单模板 count 为 Int32。TrainingChange 的 evicted_id=0 表示该次未淘汰模板，previous_template 为空表示首次创建。
