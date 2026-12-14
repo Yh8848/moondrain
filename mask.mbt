@@ -8,6 +8,7 @@ priv enum Token {
   IPv6
   Uuid
   Any
+  Custom(String)
 }
 
 ///|

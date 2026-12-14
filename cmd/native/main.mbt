@@ -128,7 +128,11 @@ async fn run(args : Array[String]) -> Unit {
       }
       if command == "match" {
         let event = engine.match_line(line)
-        output({ "line": line_number, "event": @json.ToJson::to_json(event) })
+        let value = match event {
+          Some(event) => @json.ToJson::to_json(event)
+          None => @json.null
+        }
+        output({ "line": line_number, "event": value })
       } else if command == "explain" {
         output(@json.ToJson::to_json(engine.explain(line)))
       } else {

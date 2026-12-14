@@ -7,6 +7,7 @@ struct Engine {
   depth : Int32
   max_children : Int32
   capacity : Int32
+  settings : Settings
   mut clock : Int64
   mut next_id : Int32
   lru : Map[Int32, Links]
@@ -40,13 +41,15 @@ pub fn Engine::new(
   depth~ : Int32 = 2,
   max_children~ : Int32 = 32,
   capacity~ : Int32 = 1024,
+  settings~ : Settings = Settings::default(),
 ) -> Engine? {
   if threshold > 0.0 &&
     threshold <= 1.0 &&
     depth >= 0 &&
     depth <= 16 &&
     max_children > 0 &&
-    capacity > 0 {
+    capacity > 0 &&
+    settings.valid() {
     Some({
       roots: {},
       clusters: {},
@@ -54,6 +57,11 @@ pub fn Engine::new(
       depth,
       max_children,
       capacity,
+      settings: {
+        ..settings,
+        rules: settings.rules.copy(),
+        protected_positions: settings.protected_positions.copy(),
+      },
       clock: 0L,
       next_id: 1,
       lru: {},
@@ -118,9 +126,8 @@ fn choose_cluster(
 ///|
 /// Learn one line. Blank lines return None and consume no ID.
 pub fn Engine::learn(self : Engine, line : String) -> ClusterInfo? {
-  self
-  .learn_tokens(tokenize(line).map(mask))
-  .map(fn(cluster) { cluster.info() })
+  guard self.words(line) is Some(words) else { return None }
+  self.learn_tokens(self.masked(words)).map(fn(cluster) { cluster.info() })
 }
 
 ///|
@@ -132,7 +139,13 @@ fn Engine::learn_tokens(self : Engine, input : Array[Token]) -> Cluster? {
     return None
   }
   self.clock += 1L
-  let candidates = self.candidates(input)
+  let candidates = self
+    .candidates(input)
+    .filter(fn(cluster) {
+      self.settings.protected_positions.all(fn(index) {
+        index >= input.length() || cluster.tokens[index] == input[index]
+      })
+    })
   match choose_cluster(candidates, input, self.threshold) {
     Some(cluster) => {
       let mut reroute = false

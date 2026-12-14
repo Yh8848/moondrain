@@ -27,6 +27,7 @@ fn Cluster::event(self : Cluster, words : Array[String]) -> Event {
       IPv6 => "ipv6"
       Uuid => "uuid"
       Any => "wildcard"
+      Custom(name) => name
     }
     parameters.push({ index, value: words[index], kind, })
   }
@@ -36,6 +37,8 @@ fn Cluster::event(self : Cluster, words : Array[String]) -> Event {
 ///|
 /// Learn a line and extract its original variable tokens in input order.
 pub fn Engine::learn_event(self : Engine, line : String) -> Event? {
-  let words = tokenize(line)
-  self.learn_tokens(words.map(mask)).map(fn(cluster) { cluster.event(words) })
+  guard self.words(line) is Some(words) else { return None }
+  self
+  .learn_tokens(self.masked(words))
+  .map(fn(cluster) { cluster.event(words) })
 }

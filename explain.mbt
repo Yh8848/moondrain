@@ -7,7 +7,6 @@ pub(all) struct CandidateScore {
 }
 
 ///|
-#derive(@json.ToJson)
 pub(all) struct Explanation {
   tokens : Array[String]
   candidates : Array[CandidateScore]
@@ -16,10 +15,24 @@ pub(all) struct Explanation {
 }
 
 ///|
+pub impl @json.ToJson for Explanation with fn to_json(self) {
+  let selected = match self.selected {
+    Some(event) => @json.ToJson::to_json(event)
+    None => @json.null
+  }
+  {
+    "tokens": @json.ToJson::to_json(self.tokens),
+    "candidates": @json.ToJson::to_json(self.candidates),
+    "selected": selected,
+    "threshold": self.threshold,
+  }
+}
+
+///|
 /// Explain strict matching using the same routing and selection as match_line.
 pub fn Engine::explain(self : Engine, line : String) -> Explanation {
-  let tokens = tokenize(line)
-  let input = tokens.map(mask)
+  let tokens = self.words(line).unwrap_or([])
+  let input = self.masked(tokens)
   let candidates = self
     .candidates(input)
     .map(fn(cluster) {

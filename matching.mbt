@@ -16,8 +16,8 @@ fn strict_specificity(template : Array[Token], input : Array[Token]) -> Int32 {
 ///|
 /// Return the most specific matching template without changing training state.
 pub fn Engine::match_line(self : Engine, line : String) -> Event? {
-  let words = tokenize(line)
-  let input = words.map(mask)
+  guard self.words(line) is Some(words) else { return None }
+  let input = self.masked(words)
   let candidates = self.candidates(input)
   let mut best : Cluster? = None
   let mut best_score = -1
