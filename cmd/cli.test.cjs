@@ -1,0 +1,45 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
+const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
+
+test('train, resume, inspect, and match through the CLI', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'moondrain-test-'));
+  const model = join(directory, '模型 file.json');
+  const input = join(directory, 'fixture.log');
+  const run = (args, stdin = '') => spawnSync(
+    process.execPath, [join(__dirname, 'moondrain.cjs'), ...args],
+    { input: stdin, encoding: 'utf8', timeout: 10000 },
+  );
+  const success = (args, stdin) => {
+    const result = run(args, stdin);
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim().split('\n').map(JSON.parse);
+  };
+  try {
+    writeFileSync(input, 'User 101 placed order 82\r\n\r\nUser 102 placed order 83');
+    const [initial] = success(['train', '--input', input, '--model', model]);
+    assert.deepEqual(initial, [{ id: 1, template: 'User <*> placed order <*>', count: 2 }]);
+    const [known, unknown] = success(['match', '--model', model],
+      'User 103 placed order 84\n\nPayment timed out');
+    assert.equal(known.event.cluster.id, 1);
+    assert.deepEqual(known.event.parameters.map(p => p.value), ['103', '84']);
+    assert.deepEqual(unknown, { line: 3, event: null, message: 'Payment timed out' });
+    assert.deepEqual(success(['inspect', '--model', model]), [initial]);
+    success(['train', '--resume', '--model', model], 'User 104 placed order 85');
+    assert.equal(success(['inspect', '--model', model])[0][0].count, 3);
+    const before = readFileSync(model, 'utf8');
+    const failed = run(['train', '--resume', '--input', input + '.missing', '--model', model]);
+    assert.equal(failed.status, 1);
+    assert.match(failed.stderr, /ENOENT/);
+    assert.equal(readFileSync(model, 'utf8'), before);
+    writeFileSync(model, '{"version":');
+    assert.match(run(['inspect', '--model', model]).stderr, /invalid or unsupported model/);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
