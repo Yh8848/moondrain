@@ -1,0 +1,37 @@
+'use strict';
+const { spawnSync } = require('node:child_process');
+const { mkdtempSync, rmSync, writeFileSync, readFileSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { join, resolve } = require('node:path');
+const assert = require('node:assert/strict');
+
+const binary = resolve(process.argv[2]);
+const directory = mkdtempSync(join(tmpdir(), 'moondrain-native-'));
+const model = join(directory, 'model.json');
+function run(args, input = '', expected = 0) {
+  const result = spawnSync(binary, args, { input, encoding: 'utf8', timeout: 10000 });
+  assert.equal(result.status, expected, result.stderr);
+  return result.stdout.trim();
+}
+try {
+  const logs = 'User 10 completed order 90\nUser 20 completed order 91\n';
+  const report = JSON.parse(run(['train', '--model', model], logs));
+  assert.equal(report[0].count, 2);
+  const before = readFileSync(model, 'utf8');
+  const match = run(['match', '--model', model], 'User 30 completed order 92\nPayment timed out');
+  const records = match.split('\n').map(JSON.parse);
+  assert.equal(records[0].event.cluster.id, 1);
+  assert.equal(records[1].event, null);
+  assert.equal(readFileSync(model, 'utf8'), before);
+  run(['train', '--model', model, '--resume'], 'User 40 completed order 93');
+  assert.equal(JSON.parse(run(['inspect', '--model', model]))[0].count, 3);
+  assert.equal(JSON.parse(run(['explain', '--model', model], 'User 50 completed order 94')).selected.cluster.id, 1);
+  const input = join(directory, 'log.txt');
+  writeFileSync(input, logs);
+  assert.equal(JSON.parse(run(['analyze', '--input', input]))[0].count, 2);
+  assert.equal(JSON.parse(run(['validate', '--model', model])).valid, true);
+  run(['train', '--model', model, '--capacity', '0'], '', 1);
+  console.log('Native CLI training, stdin, files, restore, explain, and validation passed');
+} finally {
+  rmSync(directory, { recursive: true, force: true });
+}

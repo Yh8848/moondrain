@@ -19,6 +19,8 @@ jobs:
       - run: moon test --target wasm-gc
       - run: moon test --target wasm
       - run: moon test --target native
+      - run: moon build cmd/native --target native --release
+      - run: node tools/native-smoke.cjs _build/native/release/build/cmd/native/native.exe
       - run: moon test --target js
       - run: moon build cmd/bridge --target js --release
       - run: node --test cmd/cli.test.cjs

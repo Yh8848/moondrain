@@ -1,0 +1,173 @@
+///|
+suberror UsageError {
+  Usage(String)
+}
+
+///|
+fn int_option(
+  options : Map[String, String],
+  key : String,
+  fallback : Int32,
+) -> Int32 raise {
+  match options.get(key) {
+    Some(text) => @json.from_json(@json.parse(text))
+    None => fallback
+  }
+}
+
+///|
+async fn output(value : Json) -> Unit {
+  @stdio.stdout.text.write(value.stringify() + "\n")
+}
+
+///|
+async fn run(args : Array[String]) -> Unit {
+  if args.is_empty() || args[0] == "--help" {
+    @stdio.stdout.text.write(
+      "MoonDrain native\nCommands: train, match, analyze, inspect, explain, validate, export\n" +
+      "Options: --input FILE --model FILE --resume --threshold N --depth N --capacity N --max-children N --top N\n",
+    )
+    return
+  }
+  if args[0] == "--version" {
+    @stdio.stdout.text.write("moondrain 0.2.0\n")
+    return
+  }
+  let command = args[0]
+  let accepted = match command {
+    "train" =>
+      [
+        "input", "model", "resume", "threshold", "depth", "capacity", "max-children",
+      ]
+    "analyze" =>
+      ["input", "top", "threshold", "depth", "capacity", "max-children"]
+    "match" | "explain" => ["input", "model"]
+    "inspect" | "export" => ["model", "top"]
+    "validate" => ["model"]
+    _ => raise Usage("unknown command: " + command)
+  }
+  let options : Map[String, String] = Map([])
+  let mut index = 1
+  while index < args.length() {
+    let flag = args[index]
+    guard flag.has_prefix("--") else { raise Usage("expected --option") }
+    let key = flag[2:].to_owned()
+    if !accepted.contains(key) || options.contains(key) {
+      raise Usage("unknown or repeated option: " + flag)
+    }
+    if key == "resume" {
+      options[key] = "true"
+      index += 1
+    } else {
+      if index + 1 >= args.length() {
+        raise Usage("missing value: " + flag)
+      }
+      options[key] = args[index + 1]
+      index += 2
+    }
+  }
+  let model = options.get("model").unwrap_or("")
+  if command != "analyze" && model == "" {
+    raise Usage("--model is required")
+  }
+  let engine = if command == "match" ||
+    command == "explain" ||
+    command == "inspect" ||
+    command == "export" ||
+    command == "validate" ||
+    options.contains("resume") {
+    if options.contains("resume") {
+      for key in ["threshold", "depth", "capacity", "max-children"] {
+        if options.contains(key) {
+          raise Usage("--resume uses saved settings")
+        }
+      }
+    }
+    @moondrain.Engine::restore(
+      @json.parse(@fs.read_text(model), reject_duplicate_keys=true),
+    )
+  } else {
+    let threshold = match options.get("threshold") {
+      Some(value) => @json.from_json(@json.parse(value))
+      None => 0.7
+    }
+    guard @moondrain.Engine::new(
+        threshold~,
+        depth=int_option(options, "depth", 2),
+        capacity=int_option(options, "capacity", 1024),
+        max_children=int_option(options, "max-children", 32),
+      )
+      is Some(engine) else {
+      raise Usage("invalid engine configuration")
+    }
+    engine
+  }
+  let top = int_option(options, "top", 2147483647)
+  if top < 1 {
+    raise Usage("--top must be positive")
+  }
+  if command == "train" ||
+    command == "analyze" ||
+    command == "match" ||
+    command == "explain" {
+    let file = match options.get("input") {
+      Some(path) if path != "-" => Some(@fs.open(path, mode=ReadOnly))
+      _ => None
+    }
+    let mut line_number = 0
+    defer (if file is Some(file) { file.close() })
+    while true {
+      let line = match file {
+        Some(file) => file.text.read_until("\n")
+        None => @stdio.stdin.text.read_until("\n")
+      }
+      guard line is Some(line) else { break }
+      line_number += 1
+      if @moondrain.tokenize(line).is_empty() {
+        continue
+      }
+      if command == "match" {
+        let event = engine.match_line(line)
+        output({ "line": line_number, "event": @json.ToJson::to_json(event) })
+      } else if command == "explain" {
+        output(@json.ToJson::to_json(engine.explain(line)))
+      } else {
+        guard engine.learn(line) is Some(_) else {
+          raise Usage("engine counters exhausted")
+        }
+      }
+    }
+  }
+  if command == "train" {
+    // Exclusive creation prevents overwriting another writer's temporary file.
+    let temporary = model + ".moondrain-" + @env.now().to_string()
+    @fs.write_text(
+      temporary,
+      engine.snapshot().stringify() + "\n",
+      create_mode=CreateNew,
+      sync=Full,
+    )
+    errdefer @fs.remove(temporary, allow_missing=true)
+    @fs.rename(temporary, model, replace=true)
+  }
+  if command == "validate" {
+    output({ "valid": true })
+  } else if command != "match" && command != "explain" {
+    let report = engine.summaries()
+    output(
+      @json.ToJson::to_json(
+        report[:if top < report.length() { top } else { report.length() }].to_owned(),
+      ),
+    )
+  }
+}
+
+///|
+async fn main {
+  run(@env.args()[1:].to_owned()) catch {
+    error => {
+      @stdio.stderr.text.write("moondrain: " + error.to_string() + "\n")
+      @env.exit(1)
+    }
+  }
+}

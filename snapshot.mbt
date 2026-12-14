@@ -108,5 +108,10 @@ pub fn Engine::restore(value : Json) -> Engine raise {
   }
   engine.clock = model.clock
   engine.next_id = model.next_id
+  let ordered = model.clusters.copy()
+  ordered.sort_by(fn(a, b) { a.touched.compare(b.touched) })
+  for cluster in ordered {
+    engine.refresh(cluster.id)
+  }
   engine
 }

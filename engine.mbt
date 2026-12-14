@@ -9,6 +9,9 @@ struct Engine {
   capacity : Int32
   mut clock : Int64
   mut next_id : Int32
+  lru : Map[Int32, Links]
+  mut oldest : Int32?
+  mut newest : Int32?
 }
 
 ///|
@@ -53,6 +56,9 @@ pub fn Engine::new(
       capacity,
       clock: 0L,
       next_id: 1,
+      lru: {},
+      oldest: None,
+      newest: None,
     })
   } else {
     None
@@ -122,6 +128,9 @@ fn Engine::learn_tokens(self : Engine, input : Array[Token]) -> Cluster? {
   if input.is_empty() {
     return None
   }
+  if self.clock == 9223372036854775807L || self.next_id == 2147483647 {
+    return None
+  }
   self.clock += 1L
   let candidates = self.candidates(input)
   match choose_cluster(candidates, input, self.threshold) {
@@ -140,19 +149,14 @@ fn Engine::learn_tokens(self : Engine, input : Array[Token]) -> Cluster? {
         self.index(cluster)
       }
       cluster.touched = self.clock
+      self.refresh(cluster.id)
       cluster.count += 1
       Some(cluster)
     }
     None => {
       if self.clusters.length() == self.capacity {
-        let mut oldest : Cluster? = None
-        for _, cluster in self.clusters {
-          if oldest is None ||
-            (oldest is Some(previous) && cluster.touched < previous.touched) {
-            oldest = Some(cluster)
-          }
-        }
-        if oldest is Some(cluster) {
+        if self.oldest is Some(id) && self.clusters.get(id) is Some(cluster) {
+          self.detach(id)
           self.unindex(cluster)
           self.clusters.remove(cluster.id)
         }
@@ -166,6 +170,7 @@ fn Engine::learn_tokens(self : Engine, input : Array[Token]) -> Cluster? {
       }
       self.next_id += 1
       self.clusters[cluster.id] = cluster
+      self.refresh(cluster.id)
       self.index(cluster)
       Some(cluster)
     }
