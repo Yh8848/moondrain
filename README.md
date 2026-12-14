@@ -1,48 +1,62 @@
 # MoonDrain
 
-MoonDrain 是面向单行文本日志的 MoonBit 流式模板挖掘项目。当前仓库提供 2026 年 12 月 MoonBit 黑客松申报原型，可逐行学习、提取原始参数、统计频次和只读匹配。
+MoonDrain learns templates from single-line logs as they arrive. The MoonBit library keeps a bounded model in memory and returns template IDs, counts, and original parameters. A Node.js command-line adapter streams files and stdin into the same engine.
 
-## 运行申报原型
+## 快速开始
 
-在仓库根目录运行以下命令。本地验证使用 MoonBit `0.1.20261126`。
+安装 MoonBit 工具链和 Node.js 24。在仓库根目录执行：
+
+```sh
+moon build cmd/bridge --target js --release
+node cmd/moondrain.cjs train --input examples/orders.log --model _build/orders.json
+node cmd/moondrain.cjs match --input examples/next-release.log --model _build/orders.json
+```
+
+训练得到一个模板 `User <*> completed order <*> in <*> ms`，共出现 3 次。匹配输出两条 JSONL 记录。已知订单日志带有模板 ID 和参数，支付超时日志的 `event` 为 `null`。
+
+| 命令 | 用途 |
+| --- | --- |
+| `train --model FILE [--resume]` | 训练并保存 JSON 模型，或继续训练已有模型 |
+| `match --model FILE` | 只读匹配，每个非空输入行输出一条 JSONL 记录 |
+| `analyze [--top N]` | 临时聚类并输出频次排序的 JSON 数组 |
+| `inspect --model FILE [--top N]` | 读取已有模型的模板统计 |
+
+训练、匹配和分析使用 `--input FILE` 指定文件。省略或使用 `--input -` 时读取标准输入。训练和分析接受 `--threshold`、`--depth`、`--max-children` 和 `--capacity`。恢复训练使用模型中的参数。未知事件是正常输出，I/O、配置或模型错误返回非零退出码。训练成功后才替换目标模型文件。
+
+## 在 MoonBit 中使用
+
+```sh
+moon add Yh8848/moondrain@0.1.0
+```
+
+在使用方的 `moon.pkg` 中导入 `"Yh8848/moondrain"`：
+
+```moonbit
+let engine = @moondrain.Engine::new(capacity=1024).unwrap()
+let event = engine.learn_event("User 2048 completed order 9302 in 238 ms")
+let known = engine.match_line("User 4096 completed order 7612 in 162 ms")
+let report = engine.summaries()
+let restored = @moondrain.Engine::restore(engine.snapshot())
+```
+
+`learn_event` 返回模板和有序参数。每个参数有零基 token 下标、原始值和类型。`snapshot` 返回 JSON 值，`restore` 校验后重建独立模型。核心库只依赖 MoonBit 标准库。
+
+## 算法与限制
+
+Drain 树先按 token 数量分组，再按固定上限的前缀深度索引。字面量分支达到上限后走通配分支。训练相似度以同位置相等的 token 数除以总 token 数，泛化通配符不计入分子。阈值包含等号，同分选择最早创建的模板。只读匹配要求常量与掩码类型一致，在匹配候选中优先选常量和类型约束更多的模板。
+
+模型容量默认为 1024，满载时淘汰最久未训练命中的模板，淘汰扫描为 O(活跃模板数)。只读查询不改变模型。快照保留当前树路由、训练时钟、模板 ID 和计数，使恢复后继续训练可复现。模型由一个写入者使用。
+
+内置掩码识别独立的有符号整数、普通小数、IPv4、冒号十六进制 IPv6 和 UUID。带端口的地址、带区域 ID 的 IPv6、IPv4 混合表示及科学计数法按普通文本处理。分词使用空格、Tab 和换行符。等长日志也可能因前缀或阈值被拆分，关键状态码可能因整数掩码而合并。参阅[评估与复现](docs/evaluation.md)中的数据差异。处理边界是单进程、单行文本的模板挖掘。
+
+## 验证
 
 ```sh
 moon test --target wasm-gc
+moon test --target js
+moon build cmd/bridge --target js --release
+node --test cmd/cli.test.cjs
 moon run cmd/demo --target wasm-gc
 ```
 
-演示会输出订单模板的累计次数和参数，再分别打印一条已知日志和一条未知日志。库入口为 `Engine::new`、`Engine::learn_event`、`Engine::match_line` 和 `Engine::summaries`。
-
-## 订单日志示例
-
-```text
-User 1024 completed order 8301 in 125 ms
-User 2048 completed order 9302 in 238 ms
-User 4096 completed order 7612 in 162 ms
-```
-
-示例归为模板 `User <*> completed order <*> in <*> ms`，计数为 3。第三条日志的原始参数依次为 `4096`、`7612`、`162`。
-
-## 原型行为
-
-原型按 token 数量索引候选，参数掩码识别独立的有符号整数和 IPv4。训练相似度以同位置相等的 token 数除以总 token 数，泛化通配符不计入分子。同分时选择最早创建的候选。只读匹配要求常量及掩码类型相符，泛化位置接受一个 token，多个匹配中优先选择约束位置更多的模板。汇总按次数降序排列，同频按模板 ID 升序排列。
-
-## 计划范围
-
-- 核心库逐行学习模板。先对数字、IP 和 UUID 等字段做预处理，再由 Drain 固定深度树按分词长度和前缀筛选候选模板。相似度达到阈值的候选可更新并泛化，其余日志创建新模板。
-- 模板提供稳定 ID、次数和参数，活跃模板容量可配置。淘汰时同步清理树索引。
-- 模型以版本化 JSON 保存。恢复后可继续训练，也可用只读模式比较新旧版本日志并标记未知消息。
-- CLI 接收文件和标准输入，输出模板统计与机器可读结果。核心库与文件 I/O 解耦。
-
-工程边界限于单进程模板挖掘、存档与匹配。分布式采集、日志存储平台、多行事件重组、通用异常检测和 Web 管理界面均在范围之外。
-
-## 验证计划
-
-| 场景 | 验收证据 |
-| --- | --- |
-| 同类订单日志与近似的成功、失败日志混合 | 验证聚类、计数、参数回提，并记录阈值如何影响误合并 |
-| 旧模型匹配新版本日志 | 已知日志返回 ID 和参数，陌生事件标记为未知，匹配前后的模型状态一致 |
-| 容量受限时保存、恢复并继续训练 | 对比一次性训练的模板、计数、下一 ID 与后续淘汰顺序 |
-| 公开标注日志与固定版本 Drain3 | 公布数据来源、配置、聚类指标、吞吐量、峰值内存及差异案例 |
-
-算法参考 [Drain 论文](https://doi.org/10.1109/ICWS.2017.13) 和 [Drain3](https://github.com/logpai/Drain3)（MIT），计划独立实现 MoonBit 核心。项目目标包名为 `Yh8848/moondrain`。
+[评估与复现](docs/evaluation.md)提供数据来源、与 Drain3 的对照、吞吐量和内存记录。[Drain 论文](https://doi.org/10.1109/ICWS.2017.13)是算法来源，[Drain3](https://github.com/logpai/Drain3)（MIT）用于独立对照。项目采用 [MIT 许可证](LICENSE)。

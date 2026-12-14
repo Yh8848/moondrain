@@ -4,12 +4,17 @@ const bridge = require('../_build/js/release/build/cmd/bridge/bridge.js');
 const { readFileSync } = require('node:fs');
 const { performance } = require('node:perf_hooks');
 
-const engine = bridge.create(0.7, 2, 32, 1024);
-if (process.argv[2] === '--benchmark') {
+const mode = process.argv[2];
+const churn = mode === '--churn';
+const engine = bridge.create(churn ? 1 : 0.7, 2, 32, churn ? 128 : 1024);
+if (mode === '--benchmark' || churn) {
   const start = performance.now();
-  const count = 1_000_000;
+  const count = churn ? 100_000 : 1_000_000;
   for (let i = 0; i < count; i += 1) {
-    bridge.learn(engine, `User ${i} completed order ${i + 100} in ${i % 1000} ms`);
+    const line = churn
+      ? `service${i} received request ${i + 100}`
+      : `User ${i} completed order ${i + 100} in ${i % 1000} ms`;
+    bridge.learn(engine, line);
   }
   const seconds = (performance.now() - start) / 1000;
   console.log(JSON.stringify({
@@ -17,6 +22,9 @@ if (process.argv[2] === '--benchmark') {
     peakRssKiB: process.resourceUsage().maxRSS,
     active: JSON.parse(bridge.summary(engine)).length,
   }));
+  if (churn && JSON.parse(bridge.summary(engine)).length !== 128) {
+    throw new Error('live cluster count differs from configured capacity');
+  }
 } else {
   const lines = JSON.parse(readFileSync(0, 'utf8'));
   const assignments = lines.map(line => {

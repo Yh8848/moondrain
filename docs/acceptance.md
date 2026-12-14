@@ -1,0 +1,26 @@
+# MoonDrain 验收复核
+
+| 维度 | 可复核内容 |
+| --- | --- |
+| 功能完整性 | 演示从原始日志学习模板、提取变量、计数并识别新版未知日志。CLI 可保存模型、恢复继续学习、检查模型和输出 JSONL。 |
+| 工程质量 | [CI](https://github.com/Yh8848/moondrain/actions)运行多后端测试、CLI 集成测试及演示。回归覆盖阈值、并列、IPv4/IPv6/UUID、树分支溢出、LRU、错误模型和保存恢复一致性。 |
+| 可解释性 | [README](../README.md)说明路由、评分、掩码与边界。[评估记录](evaluation.md)给出数据出处、比较配置、性能范围及不足。 |
+| 用户体验 | CLI 自带 `--help`，可读文件或标准输入。示例数据可直接运行，未知事件有明确 JSONL 表示。 |
+
+## 演示步骤
+
+```sh
+moon build cmd/bridge --target js --release
+node cmd/moondrain.cjs train --input examples/orders.log --model _build/orders.json
+node cmd/moondrain.cjs match --input examples/next-release.log --model _build/orders.json
+node cmd/moondrain.cjs inspect --model _build/orders.json
+node --test cmd/cli.test.cjs
+```
+
+训练输出订单模板，计数 3。匹配的第一条记录带有模板 ID 1 和三个有序参数，第二条记录的 `event` 为 `null`。随后检查模型，计数仍为 3。集成测试还验证恢复训练及读取失败时旧模型文件仍可使用。
+
+## 兼容与交付范围
+
+核心库与平台 I/O 分离，命令行用 Node.js 承载文件、标准输入与输出。模型为版本化 JSON，当前版本为 1，包含模板 token 类型、计数、索引路径及最近训练时间。保存使用同一目录下的临时文件再重命名。模型写入按单写入者使用。
+
+核心公开仓库采用 MIT 许可证。算法参考 Drain 论文，Drain3 和 LogHub 数据只用于评估。评估工具需要 Python，正常运行只需要 MoonBit 构建的库或 Node.js CLI。
