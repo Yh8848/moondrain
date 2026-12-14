@@ -24,21 +24,22 @@ Other commands emit a JSON array of templates sorted by frequency.
 Engine options: --threshold (0.7), --depth (2), --max-children (32),
                 --capacity (1024).
 Use --config FILE for serializable preprocessing settings.
+Template commands accept --format json|csv|table (default: json).
 `;
 
 const options = Object.fromEntries([
-  ...['input', 'model', 'other', 'top', 'threshold', 'depth', 'max-children', 'capacity', 'config']
+  ...['input', 'model', 'other', 'top', 'format', 'threshold', 'depth', 'max-children', 'capacity', 'config']
     .map(key => [key, { type: 'string' }]),
   ['resume', { type: 'boolean' }],
 ]);
 
 const engineOptions = ['threshold', 'depth', 'max-children', 'capacity', 'config'];
 const accepted = {
-  train: ['input', 'model', 'resume', ...engineOptions],
+  train: ['input', 'model', 'resume', 'format', ...engineOptions],
   match: ['input', 'model'],
-  analyze: ['input', 'top', ...engineOptions],
-  inspect: ['model', 'top'],
-  export: ['model', 'top'],
+  analyze: ['input', 'top', 'format', ...engineOptions],
+  inspect: ['model', 'top', 'format'],
+  export: ['model', 'top', 'format'],
   validate: ['model'],
   explain: ['input', 'model'],
   diff: ['model', 'other'],
@@ -83,7 +84,7 @@ async function run(args) {
     process.stdout.write(help);
     return;
   }
-  if (command === '--version') { process.stdout.write('moondrain 0.2.0\n'); return; }
+  if (command === '--version') { process.stdout.write('moondrain 0.3.0\n'); return; }
   if (!Object.hasOwn(accepted, command)) throw new Error(`unknown command: ${command}`);
   const { values } = parseArgs({ args: flags, options });
   for (const key of Object.keys(values)) {
@@ -94,6 +95,8 @@ async function run(args) {
     throw new Error('--resume uses the engine settings in the saved model');
   }
   const top = integer(values.top, 'top', 1, Infinity);
+  const format = values.format ?? 'json';
+  if (!['json', 'csv', 'table'].includes(format)) throw new Error('invalid --format');
   let bridge;
   try {
     bridge = require('../_build/js/release/build/cmd/bridge/bridge.js');
@@ -153,8 +156,7 @@ async function run(args) {
   if (command === 'validate') {
     await emit('{"valid":true}');
   } else if (command !== 'match' && command !== 'explain') {
-    const summary = bridge.summary(engine);
-    await emit(top === Infinity ? summary : JSON.stringify(JSON.parse(summary).slice(0, top)));
+    await emit(bridge.render(engine, format, top === Infinity ? 2147483647 : top));
   }
 }
 

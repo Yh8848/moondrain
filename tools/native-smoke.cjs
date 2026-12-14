@@ -30,9 +30,11 @@ try {
   writeFileSync(input, logs);
   assert.equal(JSON.parse(run(['analyze', '--input', input]))[0].count, 2);
   assert.equal(JSON.parse(run(['validate', '--model', model])).valid, true);
+  assert.match(run(['export', '--model', model, '--format', 'csv']), /^id,count,template/);
+  assert.match(run(['inspect', '--model', model, '--format', 'table']), /^ID\tCOUNT\tTEMPLATE/);
   assert.equal(JSON.parse(run(['stats', '--model', model])).processed, '3');
   assert.equal(JSON.parse(run(['diff', '--model', model, '--other', model])).added.length, 0);
-  assert.equal(run(['--version']), 'moondrain 0.2.0');
+  assert.equal(run(['--version']), 'moondrain 0.3.0');
   run(['train', '--model', model, '--capacity', '0'], '', 1);
   const config = join(directory, 'config.json');
   writeFileSync(config, JSON.stringify({
@@ -49,4 +51,3 @@ try {
 } finally {
   rmSync(directory, { recursive: true, force: true });
 }
-

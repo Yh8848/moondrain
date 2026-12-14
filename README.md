@@ -38,10 +38,12 @@ node cmd/moondrain.cjs match --input examples/next-release.log --model _build/or
 
 训练、匹配和分析使用 `--input FILE` 指定文件。省略或使用 `--input -` 时读取标准输入。训练和分析接受 `--threshold`、`--depth`、`--max-children` 和 `--capacity`。恢复训练使用模型中的参数。未知事件是正常输出，I/O、配置或模型错误返回非零退出码。训练成功后才替换目标模型文件。
 
+训练、分析、检查和导出可用 `--format json|csv|table` 选择模板统计格式。JSON 为默认值，表格使用 Tab 分列，CSV 始终带表头。
+
 ## 在 MoonBit 中使用
 
 ```sh
-moon add Yh8848/moondrain@0.2.0
+moon add Yh8848/moondrain@0.3.0
 ```
 
 在使用方的 `moon.pkg` 中导入 `"Yh8848/moondrain"`：

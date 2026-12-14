@@ -91,3 +91,13 @@ pub fn diff(left : @moondrain.Engine, right : @moondrain.Engine) -> String {
 pub fn stats(engine : @moondrain.Engine) -> String {
   @json.ToJson::to_json(engine.stats()).stringify()
 }
+
+///|
+#export_name("render")
+pub fn render(
+  engine : @moondrain.Engine,
+  format : String,
+  top : Int32,
+) -> String? {
+  engine.render(format, top~)
+}

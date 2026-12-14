@@ -35,12 +35,12 @@ async fn run(args : Array[String]) -> Unit {
   if args.is_empty() || args[0] == "--help" {
     @stdio.stdout.text.write(
       "MoonDrain native\nCommands: train, match, analyze, inspect, explain, validate, export, stats, diff\n" +
-      "Options: --input FILE --model FILE --other FILE --resume --config FILE --threshold N --depth N --capacity N --max-children N --top N\n",
+      "Options: --input FILE --model FILE --other FILE --resume --config FILE --threshold N --depth N --capacity N --max-children N --top N --format json|csv|table\n",
     )
     return
   }
   if args[0] == "--version" {
-    @stdio.stdout.text.write("moondrain 0.2.0\n")
+    @stdio.stdout.text.write("moondrain 0.3.0\n")
     return
   }
   let command = args[0]
@@ -48,14 +48,15 @@ async fn run(args : Array[String]) -> Unit {
     "train" =>
       [
         "input", "model", "resume", "threshold", "depth", "capacity", "max-children",
-        "config",
+        "format", "config",
       ]
     "analyze" =>
       [
         "input", "top", "threshold", "depth", "capacity", "max-children", "config",
+        "format",
       ]
     "match" | "explain" => ["input", "model"]
-    "inspect" | "export" => ["model", "top"]
+    "inspect" | "export" => ["model", "top", "format"]
     "validate" => ["model"]
     "stats" => ["model"]
     "diff" => ["model", "other"]
@@ -125,6 +126,10 @@ async fn run(args : Array[String]) -> Unit {
     engine
   }
   let top = int_option(options, "top", 2147483647)
+  let format = options.get("format").unwrap_or("json")
+  if !["json", "csv", "table"].contains(format) {
+    raise Usage("invalid --format")
+  }
   if command == "diff" {
     guard options.get("other") is Some(path) else {
       raise Usage("--other is required")
@@ -191,12 +196,7 @@ async fn run(args : Array[String]) -> Unit {
   if command == "validate" {
     output({ "valid": true })
   } else if command != "match" && command != "explain" {
-    let report = engine.summaries()
-    output(
-      @json.ToJson::to_json(
-        report[:if top < report.length() { top } else { report.length() }].to_owned(),
-      ),
-    )
+    @stdio.stdout.text.write(engine.render(format, top~).unwrap() + "\n")
   }
 }
 

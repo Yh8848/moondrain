@@ -34,6 +34,8 @@ test('train, resume, inspect, and match through the CLI', () => {
     assert.equal(success(['inspect', '--model', model])[0][0].count, 3);
     assert.equal(success(['stats', '--model', model])[0].processed, '3');
     assert.equal(success(['validate', '--model', model])[0].valid, true);
+    assert.match(run(['export', '--model', model, '--format', 'csv']).stdout, /^id,count,template/);
+    assert.match(run(['inspect', '--model', model, '--format', 'table']).stdout, /^ID\tCOUNT\tTEMPLATE/);
     assert.deepEqual(success(['diff', '--model', model, '--other', model])[0].added, []);
     assert.equal(success(['explain', '--model', model], 'User 100 placed order 101')[0].selected.cluster.id, 1);
     const before = readFileSync(model, 'utf8');
