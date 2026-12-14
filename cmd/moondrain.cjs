@@ -21,7 +21,7 @@ Engine options: --threshold (0.7), --depth (2), --max-children (32),
 `;
 
 const options = Object.fromEntries([
-  ...['input', 'model', 'top', 'threshold', 'depth', 'max-children', 'capacity', 'config']
+  ...['input', 'model', 'other', 'top', 'threshold', 'depth', 'max-children', 'capacity', 'config']
     .map(key => [key, { type: 'string' }]),
   ['resume', { type: 'boolean' }],
 ]);
@@ -35,6 +35,8 @@ const accepted = {
   export: ['model', 'top'],
   validate: ['model'],
   explain: ['input', 'model'],
+  diff: ['model', 'other'],
+  stats: ['model'],
 };
 
 function integer(value, label, min, fallback) {
@@ -88,7 +90,7 @@ async function run(args) {
   }
 
   let engine;
-  if (['inspect', 'export', 'validate', 'explain', 'match'].includes(command) || values.resume) {
+  if (['inspect', 'export', 'validate', 'explain', 'match', 'diff', 'stats'].includes(command) || values.resume) {
     engine = bridge.restore(await readFile(values.model, 'utf8'));
     if (engine == null) throw new Error(`invalid or unsupported model: ${values.model}`);
   } else {
@@ -103,6 +105,14 @@ async function run(args) {
     if (engine == null) throw new Error('invalid threshold or depth (threshold: (0, 1], depth: 0–16)');
   }
 
+  if (command === 'diff') {
+    if (!values.other) throw new Error('--other FILE is required');
+    const other = bridge.restore(await readFile(values.other, 'utf8'));
+    if (other == null) throw new Error('invalid comparison model');
+    await emit(bridge.diff(engine, other));
+    return;
+  }
+  if (command === 'stats') { await emit(bridge.stats(engine)); return; }
   if (!['inspect', 'export', 'validate'].includes(command)) {
     const input = values.input && values.input !== '-' ?
       createReadStream(values.input, { encoding: 'utf8' }) : process.stdin;

@@ -32,6 +32,10 @@ test('train, resume, inspect, and match through the CLI', () => {
     assert.deepEqual(success(['inspect', '--model', model]), [initial]);
     success(['train', '--resume', '--model', model], 'User 104 placed order 85');
     assert.equal(success(['inspect', '--model', model])[0][0].count, 3);
+    assert.equal(success(['stats', '--model', model])[0].processed, '3');
+    assert.equal(success(['validate', '--model', model])[0].valid, true);
+    assert.deepEqual(success(['diff', '--model', model, '--other', model])[0].added, []);
+    assert.equal(success(['explain', '--model', model], 'User 100 placed order 101')[0].selected.cluster.id, 1);
     const before = readFileSync(model, 'utf8');
     const failed = run(['train', '--resume', '--input', input + '.missing', '--model', model]);
     assert.equal(failed.status, 1);
@@ -43,3 +47,4 @@ test('train, resume, inspect, and match through the CLI', () => {
     rmSync(directory, { recursive: true, force: true });
   }
 });
+

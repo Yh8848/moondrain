@@ -79,3 +79,15 @@ pub fn configure(
     _ => None
   }
 }
+
+///|
+#export_name("diff")
+pub fn diff(left : @moondrain.Engine, right : @moondrain.Engine) -> String {
+  @json.ToJson::to_json(left.diff(right)).stringify()
+}
+
+///|
+#export_name("stats")
+pub fn stats(engine : @moondrain.Engine) -> String {
+  @json.ToJson::to_json(engine.stats()).stringify()
+}

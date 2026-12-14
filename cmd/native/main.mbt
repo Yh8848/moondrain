@@ -47,6 +47,8 @@ async fn run(args : Array[String]) -> Unit {
     "match" | "explain" => ["input", "model"]
     "inspect" | "export" => ["model", "top"]
     "validate" => ["model"]
+    "stats" => ["model"]
+    "diff" => ["model", "other"]
     _ => raise Usage("unknown command: " + command)
   }
   let options : Map[String, String] = Map([])
@@ -73,7 +75,9 @@ async fn run(args : Array[String]) -> Unit {
   if command != "analyze" && model == "" {
     raise Usage("--model is required")
   }
-  let engine = if command == "match" ||
+  let engine = if command == "diff" ||
+    command == "stats" ||
+    command == "match" ||
     command == "explain" ||
     command == "inspect" ||
     command == "export" ||
@@ -113,6 +117,20 @@ async fn run(args : Array[String]) -> Unit {
     engine
   }
   let top = int_option(options, "top", 2147483647)
+  if command == "diff" {
+    guard options.get("other") is Some(path) else {
+      raise Usage("--other is required")
+    }
+    let other = @moondrain.Engine::restore(
+      @json.parse(@fs.read_text(path), reject_duplicate_keys=true),
+    )
+    output(@json.ToJson::to_json(engine.diff(other)))
+    return
+  }
+  if command == "stats" {
+    output(@json.ToJson::to_json(engine.stats()))
+    return
+  }
   if top < 1 {
     raise Usage("--top must be positive")
   }
