@@ -21,12 +21,22 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Provide unzip on Windows
+      - name: Install MoonBit archives on Windows
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          "C:\Program Files\Git\usr\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          $moonRoot = Join-Path $env:USERPROFILE '.moon'
+          $moonArchive = Join-Path $env:RUNNER_TEMP 'moonbit.zip'
+          $coreArchive = Join-Path $env:RUNNER_TEMP 'moonbit-core.zip'
+          Invoke-WebRequest https://cli.moonbitlang.com/binaries/latest/moonbit-windows-x86_64.zip -OutFile $moonArchive
+          Invoke-WebRequest https://cli.moonbitlang.com/cores/core-latest.zip -OutFile $coreArchive
+          Expand-Archive -LiteralPath $moonArchive -DestinationPath $moonRoot -Force
+          Expand-Archive -LiteralPath $coreArchive -DestinationPath (Join-Path $moonRoot 'lib') -Force
+          & (Join-Path $moonRoot 'bin/moon.exe') bundle --all --warn-list -a
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          (Join-Path $moonRoot 'bin') | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
       - uses: hustcer/setup-moonbit@v1.22
+        if: runner.os != 'Windows'
       - uses: ilammy/msvc-dev-cmd@v1
         if: runner.os == 'Windows'
       - run: moon version --all
