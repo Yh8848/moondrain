@@ -4,6 +4,7 @@ import csv
 import io
 import json
 import subprocess
+import time
 from collections import Counter
 from pathlib import Path
 from urllib.request import urlopen
@@ -14,7 +15,8 @@ from drain3.drain import Drain
 ROOT = Path(__file__).resolve().parents[1]
 REVISION = "d9d4180784cde9afef990eeeb458591011933f9b"
 SOURCE = f"https://raw.githubusercontent.com/logpai/logparser/{REVISION}/data/loghub_2k"
-DATASETS = ("HDFS", "Hadoop", "BGL", "Spark", "Zookeeper")
+DATASETS = ("HDFS", "Hadoop", "BGL", "Spark", "Zookeeper",
+            "Linux", "Apache", "OpenStack", "OpenSSH", "HPC")
 
 
 def moon_assignments(lines):
@@ -39,6 +41,25 @@ def drain_assignments(lines):
 
 def pairs(n):
     return n * (n - 1) // 2
+
+
+def fetch_csv(dataset):
+    cache = ROOT / "_build" / "evaluation" / REVISION
+    cache.mkdir(parents=True, exist_ok=True)
+    file = cache / f"{dataset}.csv"
+    if file.exists():
+        return file.read_text(encoding="utf-8-sig")
+    url = f"{SOURCE}/{dataset}/{dataset}_2k.log_structured.csv"
+    for attempt in range(4):
+        try:
+            with urlopen(url, timeout=30) as response:
+                text = response.read().decode("utf-8-sig")
+            file.write_text(text, encoding="utf-8")
+            return text
+        except OSError:
+            if attempt == 3:
+                raise
+            time.sleep(1)
 
 
 def metrics(expected, observed):
@@ -72,11 +93,25 @@ def main():
     assert all((left[i] == left[j]) == (right[i] == right[j])
                for i in range(len(fixtures)) for j in range(i))
     print("Shared-configuration synthetic partition: match")
+    scenarios = []
+    for case in range(100):
+        stem = "branch" + chr(65 + case % 26) + chr(65 + case // 26)
+        scenarios.append([
+            f"{stem} worker task alpha started",
+            f"{stem} worker task alpha started",
+            f"{stem} worker task beta started",
+            f"{stem} worker warning beta stopped",
+            f"{stem} worker task gamma started",
+        ])
+    moon = moon_assignments(scenarios)
+    for case, lines in enumerate(scenarios):
+        left, right = moon[case], drain_assignments(lines)
+        assert all((left[i] == left[j]) == (right[i] == right[j])
+                   for i in range(len(lines)) for j in range(i)), case
+    print("100 shared-configuration synthetic scenarios: match", flush=True)
 
     for dataset in DATASETS:
-        url = f"{SOURCE}/{dataset}/{dataset}_2k.log_structured.csv"
-        with urlopen(url, timeout=30) as response:
-            csv_text = response.read().decode("utf-8-sig")
+        csv_text = fetch_csv(dataset)
         rows = [row for row in csv.DictReader(io.StringIO(csv_text)) if row["Content"].strip()]
         lines = [row["Content"] for row in rows]
         labels = [row["EventId"] for row in rows]

@@ -7,9 +7,9 @@ const { performance } = require('node:perf_hooks');
 const mode = process.argv[2];
 const churn = mode === '--churn';
 const engine = bridge.create(churn ? 1 : 0.7, 2, 32, churn ? 128 : 1024);
-if (mode === '--benchmark' || churn) {
+if (mode === '--benchmark' || mode === '--long' || churn) {
   const start = performance.now();
-  const count = churn ? 100_000 : 1_000_000;
+  const count = churn ? 100_000 : (mode === '--long' ? 10_000_000 : 1_000_000);
   for (let i = 0; i < count; i += 1) {
     const line = churn
       ? `service${i} received request ${i + 100}`
@@ -27,9 +27,13 @@ if (mode === '--benchmark' || churn) {
   }
 } else {
   const lines = JSON.parse(readFileSync(0, 'utf8'));
-  const assignments = lines.map(line => {
-    const event = bridge.learn(engine, line);
+  const batch = Array.isArray(lines[0]) ? lines : [lines];
+  const results = batch.map(lines => {
+    const miner = bridge.create(0.7, 2, 32, 1024);
+    return lines.map(line => {
+    const event = bridge.learn(miner, line);
     return event ? JSON.parse(event).cluster.id : null;
   });
-  console.log(JSON.stringify(assignments));
+  });
+  console.log(JSON.stringify(Array.isArray(lines[0]) ? results : results[0]));
 }
