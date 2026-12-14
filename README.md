@@ -9,12 +9,12 @@ MoonDrain learns templates from single-line logs as they arrive. The MoonBit lib
 安装 MoonBit 工具链和平台 C 编译器，Windows 使用 MSVC。在仓库根目录执行：
 
 ```sh
-moon run cmd/native --target native -- train --input examples/orders.log --model _build/orders.json
-moon run cmd/native --target native -- match --input examples/next-release.log --model _build/orders.json
-moon run cmd/native --target native -- explain --input examples/next-release.log --model _build/orders.json
+moon run cmd/moondrain --target native -- train --input examples/orders.log --model _build/orders.json
+moon run cmd/moondrain --target native -- match --input examples/next-release.log --model _build/orders.json
+moon run cmd/moondrain --target native -- explain --input examples/next-release.log --model _build/orders.json
 ```
 
-安装为命令行工具可使用 `moon install ./ cmd/native --target native`。本地构建环境缺少原生编译器时，可使用 Node.js 24 适配器：
+安装为命令行工具可使用 `moon install ./cmd/moondrain`。本地构建环境缺少原生编译器时，可使用 Node.js 24 适配器：
 
 ```sh
 moon build cmd/bridge --target js --release

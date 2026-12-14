@@ -8,8 +8,8 @@ moon test --target js
 moon test --target native
 moon build cmd/bridge --target js --release
 node --test cmd/cli.test.cjs
-moon build cmd/native --target native --release
-node tools/native-smoke.cjs _build/native/release/build/cmd/native/native.exe
+moon build cmd/moondrain --target native --release
+node tools/native-smoke.cjs _build/native/release/build/cmd/moondrain/moondrain.exe
 ```
 
 Native 编译需要平台 C 工具链，Windows 使用 MSVC。当前开发主机使用 GCC 时无法构建 MoonBit 的 Windows 运行时，可从通过 CI 的 Windows 原生产物运行端到端验证。
