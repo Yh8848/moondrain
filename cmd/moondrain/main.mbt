@@ -21,11 +21,11 @@ async fn output(value : Json) -> Unit {
 }
 
 ///|
-async fn load_model(path : String) -> @moondrain.Engine {
+async fn load_model(path : String) -> @drain.Engine {
   if @fs.file_size(path) > 67108864L {
     raise Usage("model exceeds 64 MiB")
   }
-  @moondrain.Engine::restore(
+  @drain.Engine::restore(
     @json.parse(@fs.read_text(path), reject_duplicate_keys=true),
   )
 }
@@ -106,7 +106,7 @@ async fn run(args : Array[String]) -> Unit {
       Some(value) => @json.from_json(@json.parse(value))
       None => 0.7
     }
-    guard @moondrain.Engine::new(
+    guard @drain.Engine::new(
         threshold~,
         depth=int_option(options, "depth", 2),
         capacity=int_option(options, "capacity", 1024),
@@ -116,7 +116,7 @@ async fn run(args : Array[String]) -> Unit {
             @json.from_json(
               @json.parse(@fs.read_text(path), reject_duplicate_keys=true),
             )
-          None => @moondrain.Settings::default()
+          None => @drain.Settings::default()
         },
       )
       is Some(engine) else {
@@ -157,7 +157,7 @@ async fn run(args : Array[String]) -> Unit {
       }
       guard line is Some(line) else { break }
       line_number += 1
-      if @moondrain.tokenize(line).is_empty() {
+      if @drain.tokenize(line).is_empty() {
         continue
       }
       if command == "match" {
