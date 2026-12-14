@@ -1,0 +1,112 @@
+///|
+#derive(@json.ToJson, @json.FromJson)
+priv struct Snapshot {
+  version : Int32
+  threshold : Double
+  depth : Int32
+  max_children : Int32
+  capacity : Int32
+  clock : Int64
+  next_id : Int32
+  clusters : Array[Cluster]
+}
+
+///|
+pub suberror ModelError {
+  InvalidModel(String)
+  UnsupportedVersion(Int32)
+}
+
+///|
+/// Encode a versioned, deterministic model including its existing tree routes.
+pub fn Engine::snapshot(self : Engine) -> Json {
+  let clusters = []
+  for _, cluster in self.clusters {
+    clusters.push(cluster)
+  }
+  clusters.sort_by(fn(a, b) { a.id.compare(b.id) })
+  let snapshot : Snapshot = {
+    version: 1,
+    threshold: self.threshold,
+    depth: self.depth,
+    max_children: self.max_children,
+    capacity: self.capacity,
+    clock: self.clock,
+    next_id: self.next_id,
+    clusters,
+  }
+  @json.ToJson::to_json(snapshot)
+}
+
+///|
+/// Decode a model. A failed restore yields no partially initialized engine.
+pub fn Engine::restore(value : Json) -> Engine raise {
+  let model : Snapshot = @json.from_json(value)
+  if model.version != 1 {
+    raise UnsupportedVersion(model.version)
+  }
+  guard Engine::new(
+      threshold=model.threshold,
+      depth=model.depth,
+      max_children=model.max_children,
+      capacity=model.capacity,
+    )
+    is Some(engine) else {
+    raise InvalidModel("invalid engine settings")
+  }
+  if model.next_id < 1 ||
+    model.clock < 0L ||
+    model.clusters.length() > model.capacity {
+    raise InvalidModel("invalid counters or capacity")
+  }
+  let timestamps = Map([])
+  for cluster in model.clusters {
+    let length = cluster.tokens.length()
+    if length == 0 ||
+      cluster.id < 1 ||
+      cluster.id >= model.next_id ||
+      engine.clusters.contains(cluster.id) ||
+      cluster.count < 1 ||
+      cluster.touched < cluster.count.to_int64() ||
+      cluster.touched > model.clock ||
+      cluster.path.length() != engine.route_depth(length) ||
+      timestamps.contains(cluster.touched) {
+      raise InvalidModel("invalid or duplicate cluster metadata")
+    }
+    timestamps[cluster.touched] = true
+    let mut node = match engine.roots.get(length) {
+      Some(root) => root
+      None => {
+        let root = Route::new()
+        engine.roots[length] = root
+        root
+      }
+    }
+    for index, key in cluster.path {
+      if key != "" && key != route_key(cluster.tokens[index]) {
+        raise InvalidModel("route conflicts with template")
+      }
+      node = match node.children.get(key) {
+        Some(child) => child
+        None => {
+          let literal_limit = if node.children.contains("") {
+            model.max_children
+          } else {
+            model.max_children - 1
+          }
+          if key != "" && node.children.length() >= literal_limit {
+            raise InvalidModel("route exceeds branch limit")
+          }
+          let child = Route::new()
+          node.children[key] = child
+          child
+        }
+      }
+    }
+    node.clusters[cluster.id] = cluster
+    engine.clusters[cluster.id] = cluster
+  }
+  engine.clock = model.clock
+  engine.next_id = model.next_id
+  engine
+}

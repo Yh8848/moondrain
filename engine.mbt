@@ -12,6 +12,7 @@ struct Engine {
 }
 
 ///|
+#derive(@json.ToJson, @json.FromJson)
 priv struct Cluster {
   id : Int32
   tokens : Array[Token]
@@ -22,6 +23,7 @@ priv struct Cluster {
 
 ///|
 /// A detached view of the cluster after learning a line.
+#derive(@json.ToJson)
 pub(all) struct ClusterInfo {
   id : Int32
   template : String

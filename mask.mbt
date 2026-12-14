@@ -1,5 +1,5 @@
 ///|
-#derive(Eq)
+#derive(Eq, @json.ToJson, @json.FromJson)
 priv enum Token {
   Literal(String)
   Number

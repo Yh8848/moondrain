@@ -1,5 +1,6 @@
 ///|
 /// An original token at a variable position, with a zero-based token index.
+#derive(@json.ToJson)
 pub(all) struct Parameter {
   index : Int32
   value : String
@@ -7,6 +8,7 @@ pub(all) struct Parameter {
 
 ///|
 /// A cluster summary and the variable values extracted from one input line.
+#derive(@json.ToJson)
 pub(all) struct Event {
   cluster : ClusterInfo
   parameters : Array[Parameter]
