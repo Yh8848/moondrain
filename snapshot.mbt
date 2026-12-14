@@ -71,10 +71,12 @@ pub fn Engine::restore(value : Json) -> Engine raise {
   }
   if model.next_id < 1 ||
     model.clock < 0L ||
+    (model.next_id - 1).to_int64() > model.clock ||
     model.clusters.length() > model.capacity {
     raise InvalidModel("invalid counters or capacity")
   }
   let timestamps = Map([])
+  let mut total_count = 0L
   for cluster in model.clusters {
     let length = cluster.tokens.length()
     if length == 0 ||
@@ -89,6 +91,22 @@ pub fn Engine::restore(value : Json) -> Engine raise {
       raise InvalidModel("invalid or duplicate cluster metadata")
     }
     timestamps[cluster.touched] = true
+    total_count += cluster.count.to_int64()
+    if total_count > model.clock || length > model.settings.max_tokens {
+      raise InvalidModel("cluster counts or token limits exceed model bounds")
+    }
+    for index, token in cluster.tokens {
+      match token {
+        Literal(word) =>
+          if word.is_empty() || word.length() > model.settings.max_token_length {
+            raise InvalidModel("invalid literal token")
+          }
+        _ =>
+          if model.settings.protected_positions.contains(index) {
+            raise InvalidModel("protected position contains a variable")
+          }
+      }
+    }
     let mut node = match engine.roots.get(length) {
       Some(root) => root
       None => {

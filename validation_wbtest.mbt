@@ -42,6 +42,35 @@ test "model validator rejects invalid metadata settings and routes" {
   )
   let limited = { ..original, max_children: 1, }
   assert_true(rejects(limited))
+  assert_true(
+    rejects({
+      ..original,
+      next_id: 3,
+      clock: 3L,
+      clusters: [
+        { ..cluster, count: 2, touched: 2L, },
+        { ..cluster, id: 2, count: 2, touched: 3L, },
+      ],
+    }),
+  )
+  assert_true(
+    rejects({ ..original, settings: { ..original.settings, max_tokens: 1, }, }),
+  )
+  assert_true(
+    rejects({
+      ..original,
+      settings: { ..original.settings, max_token_length: 2, },
+    }),
+  )
+  assert_true(
+    rejects({
+      ..original,
+      settings: { ..original.settings, protected_positions: [2], },
+      clusters: [
+        { ..cluster, tokens: [Literal("alpha"), Literal("server"), Any], },
+      ],
+    }),
+  )
   let frozen = original.clusters[0]
   frozen.count = 2147483647
   engine.clock = 2147483647L
