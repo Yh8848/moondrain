@@ -4,6 +4,7 @@
 pub(all) struct Parameter {
   index : Int32
   value : String
+  kind : String
 }
 
 ///|
@@ -18,10 +19,16 @@ pub(all) struct Event {
 fn Cluster::event(self : Cluster, words : Array[String]) -> Event {
   let parameters = []
   for index, token in self.tokens {
-    match token {
-      Number | IPv4 | Any => parameters.push({ index, value: words[index], })
-      Literal(_) => ()
+    let kind = match token {
+      Literal(_) => continue
+      Number => "integer"
+      Decimal => "decimal"
+      IPv4 => "ipv4"
+      IPv6 => "ipv6"
+      Uuid => "uuid"
+      Any => "wildcard"
     }
+    parameters.push({ index, value: words[index], kind, })
   }
   { cluster: self.info(), parameters, }
 }

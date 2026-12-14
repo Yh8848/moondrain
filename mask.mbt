@@ -3,7 +3,10 @@
 priv enum Token {
   Literal(String)
   Number
+  Decimal
   IPv4
+  IPv6
+  Uuid
   Any
 }
 
@@ -28,6 +31,12 @@ fn mask(word : String) -> Token {
     IPv4
   } else if is_integer(word) {
     Number
+  } else if is_decimal(word) {
+    Decimal
+  } else if is_uuid(word) {
+    Uuid
+  } else if is_ipv6(word) {
+    IPv6
   } else {
     Literal(word)
   }

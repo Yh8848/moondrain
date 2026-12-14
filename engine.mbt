@@ -65,7 +65,7 @@ fn Cluster::info(self : Cluster) -> ClusterInfo {
     .map(fn(token) {
       match token {
         Literal(word) => word
-        Number | IPv4 | Any => "<*>"
+        _ => "<*>"
       }
     })
     .join(" ")
