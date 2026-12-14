@@ -38,6 +38,14 @@ fn mask(word : String) -> Token {
     Uuid
   } else if is_ipv6(word) {
     IPv6
+  } else if is_scientific(word) {
+    Custom("scientific")
+  } else if is_hex(word) {
+    Custom("hex")
+  } else if is_mac(word) {
+    Custom("mac")
+  } else if is_utc_timestamp(word) {
+    Custom("timestamp")
   } else {
     Literal(word)
   }

@@ -5,6 +5,7 @@ import io
 import json
 import subprocess
 import time
+import hashlib
 from collections import Counter
 from pathlib import Path
 from urllib.request import urlopen
@@ -117,6 +118,7 @@ def main():
         labels = [row["EventId"] for row in rows]
         print(json.dumps({
             "dataset": dataset, "lines": len(lines),
+            "sha256": hashlib.sha256(csv_text.encode("utf-8")).hexdigest(),
             "moondrain": metrics(labels, moon_assignments(lines)),
             "drain3": metrics(labels, drain_assignments(lines)),
         }), flush=True)

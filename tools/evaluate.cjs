@@ -29,7 +29,11 @@ if (mode === '--benchmark' || mode === '--long' || churn) {
   const lines = JSON.parse(readFileSync(0, 'utf8'));
   const batch = Array.isArray(lines[0]) ? lines : [lines];
   const results = batch.map(lines => {
-    const miner = bridge.create(0.7, 2, 32, 1024);
+    const miner = bridge.create(
+      Number(process.env.MOONDRAIN_THRESHOLD ?? 0.7),
+      Number(process.env.MOONDRAIN_DEPTH ?? 2),
+      32, 1024,
+    );
     return lines.map(line => {
     const event = bridge.learn(miner, line);
     return event ? JSON.parse(event).cluster.id : null;

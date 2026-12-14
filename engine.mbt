@@ -138,14 +138,7 @@ fn Engine::learn_tokens(self : Engine, input : Array[Token]) -> Cluster? {
   if self.clock == 9223372036854775807L || self.next_id == 2147483647 {
     return None
   }
-  let candidates = self
-    .candidates(input)
-    .filter(fn(cluster) {
-      self.settings.protected_positions.all(fn(index) {
-        index >= input.length() || cluster.tokens[index] == input[index]
-      })
-    })
-  let selected = choose_cluster(candidates, input, self.threshold)
+  let selected = self.select(input)
   if selected is Some(cluster) && cluster.count == 2147483647 {
     return None
   }
@@ -192,4 +185,16 @@ fn Engine::learn_tokens(self : Engine, input : Array[Token]) -> Cluster? {
       Some(cluster)
     }
   }
+}
+
+///|
+fn Engine::select(self : Engine, input : Array[Token]) -> Cluster? {
+  let candidates = self
+    .candidates(input)
+    .filter(fn(cluster) {
+      self.settings.protected_positions.all(fn(index) {
+        index >= input.length() || cluster.tokens[index] == input[index]
+      })
+    })
+  choose_cluster(candidates, input, self.threshold)
 }
