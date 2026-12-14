@@ -13,11 +13,17 @@ const help = `Usage:
   moondrain match --model FILE [--input FILE]
   moondrain analyze [--input FILE] [--top N] [engine options]
   moondrain inspect --model FILE [--top N]
+  moondrain explain --model FILE [--input FILE]
+  moondrain export --model FILE [--top N]
+  moondrain validate --model FILE
+  moondrain stats --model FILE
+  moondrain diff --model OLD --other NEW
 
 Input defaults to stdin. Match emits one JSON object per nonblank line.
 Other commands emit a JSON array of templates sorted by frequency.
 Engine options: --threshold (0.7), --depth (2), --max-children (32),
                 --capacity (1024).
+Use --config FILE for serializable preprocessing settings.
 `;
 
 const options = Object.fromEntries([

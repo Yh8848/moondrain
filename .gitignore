@@ -1,3 +1,6 @@
 /_build/
 /.mooncakes/
 /.repos/
+__pycache__/
+*.pyc
+/cmd/**/pkg.generated.mbti

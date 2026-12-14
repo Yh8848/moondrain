@@ -1,10 +1,20 @@
 # MoonDrain
 
-MoonDrain learns templates from single-line logs as they arrive. The MoonBit library keeps a bounded model in memory and returns template IDs, counts, and original parameters. A Node.js command-line adapter streams files and stdin into the same engine.
+MoonDrain learns templates from single-line logs as they arrive. The MoonBit library keeps a bounded model in memory and returns template IDs, counts, and original parameters. A MoonBit Native CLI and a Node.js adapter stream files and stdin into the same engine.
+
+[算法架构](docs/architecture.md) · [API 与配置](docs/api.md) · [测试](docs/testing.md) · [评估](docs/evaluation.md) · [验收](docs/acceptance.md)
 
 ## 快速开始
 
-安装 MoonBit 工具链和 Node.js 24。在仓库根目录执行：
+安装 MoonBit 工具链和平台 C 编译器，Windows 使用 MSVC。在仓库根目录执行：
+
+```sh
+moon run cmd/native --target native -- train --input examples/orders.log --model _build/orders.json
+moon run cmd/native --target native -- match --input examples/next-release.log --model _build/orders.json
+moon run cmd/native --target native -- explain --input examples/next-release.log --model _build/orders.json
+```
+
+安装为命令行工具可使用 `moon install ./ cmd/native --target native`。本地构建环境缺少原生编译器时，可使用 Node.js 24 适配器：
 
 ```sh
 moon build cmd/bridge --target js --release
@@ -20,13 +30,18 @@ node cmd/moondrain.cjs match --input examples/next-release.log --model _build/or
 | `match --model FILE` | 只读匹配，每个非空输入行输出一条 JSONL 记录 |
 | `analyze [--top N]` | 临时聚类并输出频次排序的 JSON 数组 |
 | `inspect --model FILE [--top N]` | 读取已有模型的模板统计 |
+| `explain --model FILE` | 查看候选分数与实际只读匹配原因 |
+| `validate --model FILE` | 校验模型格式和内部一致性 |
+| `export --model FILE [--top N]` | 导出 JSON 模板统计 |
+| `stats --model FILE` | 查看处理量、模板创建量、淘汰量和树节点数 |
+| `diff --model OLD --other NEW` | 比较去重后模板文本的增加、删除和保留 |
 
 训练、匹配和分析使用 `--input FILE` 指定文件。省略或使用 `--input -` 时读取标准输入。训练和分析接受 `--threshold`、`--depth`、`--max-children` 和 `--capacity`。恢复训练使用模型中的参数。未知事件是正常输出，I/O、配置或模型错误返回非零退出码。训练成功后才替换目标模型文件。
 
 ## 在 MoonBit 中使用
 
 ```sh
-moon add Yh8848/moondrain@0.1.0
+moon add Yh8848/moondrain@0.2.0
 ```
 
 在使用方的 `moon.pkg` 中导入 `"Yh8848/moondrain"`：
@@ -45,9 +60,11 @@ let restored = @moondrain.Engine::restore(engine.snapshot())
 
 Drain 树先按 token 数量分组，再按固定上限的前缀深度索引。字面量分支达到上限后走通配分支。训练相似度以同位置相等的 token 数除以总 token 数，泛化通配符不计入分子。阈值包含等号，同分选择最早创建的模板。只读匹配要求常量与掩码类型一致，在匹配候选中优先选常量和类型约束更多的模板。
 
-模型容量默认为 1024，满载时淘汰最久未训练命中的模板，淘汰扫描为 O(活跃模板数)。只读查询不改变模型。快照保留当前树路由、训练时钟、模板 ID 和计数，使恢复后继续训练可复现。模型由一个写入者使用。
+模型容量默认为 1024，满载时淘汰最久未训练命中的模板。双向 ID 链表使淘汰定位与更新平均为 O(1)。只读查询不改变模型。快照保留当前树路由、训练时钟、模板 ID 和计数，使恢复后继续训练可复现。模型由一个写入者使用。
 
-内置掩码识别独立的有符号整数、普通小数、IPv4、冒号十六进制 IPv6 和 UUID。带端口的地址、带区域 ID 的 IPv6、IPv4 混合表示及科学计数法按普通文本处理。分词使用空格、Tab 和换行符。等长日志也可能因前缀或阈值被拆分，关键状态码可能因整数掩码而合并。参阅[评估与复现](docs/evaluation.md)中的数据差异。处理边界是单进程、单行文本的模板挖掘。
+内置掩码识别独立的有符号整数、普通小数、科学计数法、十六进制数、IPv4、冒号十六进制 IPv6、UUID、MAC 和 UTC 时间戳（YYYY-MM-DDTHH:MM:SSZ）。带端口的地址、带区域 ID 的 IPv6 和 IPv4 混合表示按普通文本处理。分词使用空格、Tab 和换行符，可通过 Settings 增加分隔符、自定义前后缀掩码及保护 token 位置。CLI 以 `--config examples/preprocessing.json` 传入完整配置。
+
+等长日志也可能因前缀或阈值被拆分，关键状态码需要按位置保护。默认限额为行长 1 Mi、4,096 个 token、单 token 长度 64 Ki。超限输入返回 None，CLI 训练报告非零退出码。参阅[评估与复现](docs/evaluation.md)中的数据差异。处理边界是单进程、单行文本的模板挖掘。
 
 ## 验证
 

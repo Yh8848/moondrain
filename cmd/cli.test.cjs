@@ -37,6 +37,14 @@ test('train, resume, inspect, and match through the CLI', () => {
     assert.deepEqual(success(['diff', '--model', model, '--other', model])[0].added, []);
     assert.equal(success(['explain', '--model', model], 'User 100 placed order 101')[0].selected.cluster.id, 1);
     const before = readFileSync(model, 'utf8');
+    const config = join(directory, 'config.json');
+    writeFileSync(config, JSON.stringify({
+      rules: [], protected_positions: [3], delimiters: '',
+      max_line_length: 100, max_tokens: 10, max_token_length: 30, builtin_masks: true,
+    }));
+    assert.equal(success(['analyze', '--config', config, '--threshold', '0.5'],
+      'HTTP GET /users 200\nHTTP GET /users 500')[0].length, 2);
+    assert.equal(run(['analyze', '--config', config], 'x'.repeat(101)).status, 1);
     const failed = run(['train', '--resume', '--input', input + '.missing', '--model', model]);
     assert.equal(failed.status, 1);
     assert.match(failed.stderr, /ENOENT/);

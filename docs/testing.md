@@ -1,0 +1,31 @@
+# 测试与开发
+
+```sh
+moon fmt --check
+moon test --target wasm-gc
+moon test --target wasm
+moon test --target js
+moon test --target native
+moon build cmd/bridge --target js --release
+node --test cmd/cli.test.cjs
+moon build cmd/native --target native --release
+node tools/native-smoke.cjs _build/native/release/build/cmd/native/native.exe
+```
+
+Native 编译需要平台 C 工具链，Windows 使用 MSVC。当前开发主机使用 GCC 时无法构建 MoonBit 的 Windows 运行时，可从通过 CI 的 Windows 原生产物运行端到端验证。
+
+测试包含阈值和并列选择、掩码和字面通配符、模型恢复、旧模型升级、损坏路径、资源限制、只读状态一致性和容量淘汰。固定种子的审计测试覆盖 4 种容量各 2,000 次训练，每隔 37 次恢复模型并核对 ID、链表与快照。多个向量用例在同一个测试函数内执行，测试函数数与检查条件数不同。
+
+## 覆盖率
+
+```sh
+moon coverage clean
+moon test --target wasm-gc --enable-coverage
+moon coverage report -f full_summary -p Yh8848/moondrain
+```
+
+代码变更后需清理旧覆盖数据，避免覆盖点计数不一致。报告统计编译器覆盖点，核心库与 CLI 的端到端测试分别复核。CI 在 Linux、Windows 和 macOS 上运行核心后端测试及原生 CLI 冒烟测试，平台结论以对应运行记录为准。
+
+## 维护
+
+新增功能先明确公开行为和错误边界，修复缺陷附上可复现的回归输入。格式化后运行受影响测试，变更 JSON 模型时同时验证旧版本恢复。评估工具的 Python 依赖为 drain3==0.9.11，正常库调用和原生 CLI 独立于 Python。

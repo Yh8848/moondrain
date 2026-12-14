@@ -24,8 +24,8 @@ async fn output(value : Json) -> Unit {
 async fn run(args : Array[String]) -> Unit {
   if args.is_empty() || args[0] == "--help" {
     @stdio.stdout.text.write(
-      "MoonDrain native\nCommands: train, match, analyze, inspect, explain, validate, export\n" +
-      "Options: --input FILE --model FILE --resume --threshold N --depth N --capacity N --max-children N --top N\n",
+      "MoonDrain native\nCommands: train, match, analyze, inspect, explain, validate, export, stats, diff\n" +
+      "Options: --input FILE --model FILE --other FILE --resume --config FILE --threshold N --depth N --capacity N --max-children N --top N\n",
     )
     return
   }

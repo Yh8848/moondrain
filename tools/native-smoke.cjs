@@ -34,6 +34,15 @@ try {
   assert.equal(JSON.parse(run(['diff', '--model', model, '--other', model])).added.length, 0);
   assert.equal(run(['--version']), 'moondrain 0.2.0');
   run(['train', '--model', model, '--capacity', '0'], '', 1);
+  const config = join(directory, 'config.json');
+  writeFileSync(config, JSON.stringify({
+    rules: [], protected_positions: [3], delimiters: '',
+    max_line_length: 100, max_tokens: 10, max_token_length: 30, builtin_masks: true,
+  }));
+  const protectedReport = JSON.parse(run(['analyze', '--config', config, '--threshold', '0.5'],
+    'HTTP GET /users 200\nHTTP GET /users 500'));
+  assert.equal(protectedReport.length, 2);
+  run(['analyze', '--config', config], 'x'.repeat(101), 1);
   console.log('Native CLI training, stdin, files, restore, explain, and validation passed');
 } finally {
   rmSync(directory, { recursive: true, force: true });
