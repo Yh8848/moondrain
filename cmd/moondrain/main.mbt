@@ -35,12 +35,12 @@ async fn run(args : Array[String]) -> Unit {
   if args.is_empty() || args[0] == "--help" {
     @stdio.stdout.text.write(
       "MoonDrain native\nCommands: train, match, analyze, inspect, explain, validate, export, stats, diff\n" +
-      "Options: --input FILE --model FILE --other FILE --resume --config FILE --threshold N --depth N --capacity N --max-children N --top N --format json|csv|table\n",
+      "Options: --input FILE --model FILE --other FILE --resume --config FILE --mask-profile 0|1|2 --threshold N --depth N --capacity N --max-children N --top N --format json|csv|table\n",
     )
     return
   }
   if args[0] == "--version" {
-    @stdio.stdout.text.write("moondrain 0.3.0\n")
+    @stdio.stdout.text.write("moondrain 0.4.0\n")
     return
   }
   let command = args[0]
@@ -48,12 +48,12 @@ async fn run(args : Array[String]) -> Unit {
     "train" =>
       [
         "input", "model", "resume", "threshold", "depth", "capacity", "max-children",
-        "format", "config",
+        "format", "config", "mask-profile",
       ]
     "analyze" =>
       [
         "input", "top", "threshold", "depth", "capacity", "max-children", "config",
-        "format",
+        "format", "mask-profile",
       ]
     "match" | "explain" => ["input", "model"]
     "inspect" | "export" => ["model", "top", "format"]
@@ -95,7 +95,10 @@ async fn run(args : Array[String]) -> Unit {
     command == "validate" ||
     options.contains("resume") {
     if options.contains("resume") {
-      for key in ["threshold", "depth", "capacity", "max-children", "config"] {
+      for
+        key in [
+          "threshold", "depth", "capacity", "max-children", "config", "mask-profile",
+        ] {
         if options.contains(key) {
           raise Usage("--resume uses saved settings")
         }
@@ -112,6 +115,7 @@ async fn run(args : Array[String]) -> Unit {
         depth=int_option(options, "depth", 2),
         capacity=int_option(options, "capacity", 1024),
         max_children=int_option(options, "max-children", 32),
+        mask_profile=int_option(options, "mask-profile", 1),
         settings=match options.get("config") {
           Some(path) =>
             @json.from_json(

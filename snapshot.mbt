@@ -10,6 +10,7 @@ priv struct Snapshot {
   next_id : Int32
   clusters : Array[Cluster]
   settings : Settings
+  mask_profile : Int32
 }
 
 ///|
@@ -27,7 +28,7 @@ pub fn Engine::snapshot(self : Engine) -> Json {
   }
   clusters.sort_by(fn(a, b) { a.id.compare(b.id) })
   let snapshot : Snapshot = {
-    version: 2,
+    version: 3,
     threshold: self.threshold,
     depth: self.depth,
     max_children: self.max_children,
@@ -36,6 +37,7 @@ pub fn Engine::snapshot(self : Engine) -> Json {
     next_id: self.next_id,
     clusters,
     settings: self.settings,
+    mask_profile: self.mask_profile,
   }
   @json.ToJson::to_json(snapshot)
 }
@@ -46,6 +48,21 @@ pub fn Engine::restore(value : Json) -> Engine raise {
   let normalized = match value {
     Object(fields) => {
       let fields = fields.copy()
+      let version : Int32 = @json.from_json(
+        fields.get("version").unwrap_or(@json.null),
+      )
+      if version != 1 && version != 2 && version != 3 {
+        raise UnsupportedVersion(version)
+      }
+      if version < 3 {
+        fields["mask_profile"] = @json.ToJson::to_json(
+          if version == 1 {
+            0
+          } else {
+            1
+          },
+        )
+      }
       if fields.get("version") is Some(version) &&
         version.stringify() == "1" &&
         !fields.contains("settings") {
@@ -56,7 +73,7 @@ pub fn Engine::restore(value : Json) -> Engine raise {
     _ => value
   }
   let model : Snapshot = @json.from_json(normalized)
-  if model.version != 1 && model.version != 2 {
+  if model.version != 1 && model.version != 2 && model.version != 3 {
     raise UnsupportedVersion(model.version)
   }
   guard Engine::new(
@@ -65,6 +82,7 @@ pub fn Engine::restore(value : Json) -> Engine raise {
       max_children=model.max_children,
       capacity=model.capacity,
       settings=model.settings,
+      mask_profile=model.mask_profile,
     )
     is Some(engine) else {
     raise InvalidModel("invalid engine settings")

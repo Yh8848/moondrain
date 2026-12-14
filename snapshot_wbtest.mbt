@@ -18,11 +18,11 @@ test "restore reproduces pending eviction and overflow decisions" {
 test "reject model versions from newer writers and malformed snapshots" {
   let engine = Engine::new().unwrap()
   let saved = engine.snapshot().stringify()
-  let incompatible = saved.replace(old="\"version\":2", new="\"version\":3")
+  let incompatible = saved.replace(old="\"version\":3", new="\"version\":4")
   let result = Ok(Engine::restore(@json.parse(incompatible))) catch {
     err => Err(err)
   }
-  assert_true(result is Err(UnsupportedVersion(3)))
+  assert_true(result is Err(UnsupportedVersion(4)))
   let malformed = Ok(Engine::restore(@json.parse("{}"))) catch {
     err => Err(err)
   }

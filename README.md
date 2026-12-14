@@ -43,7 +43,7 @@ node cmd/moondrain.cjs match --input examples/next-release.log --model _build/or
 ## 在 MoonBit 中使用
 
 ```sh
-moon add Yh8848/moondrain@0.3.0
+moon add Yh8848/moondrain@0.4.0
 ```
 
 在使用方的 `moon.pkg` 中导入 `"Yh8848/moondrain"`：
@@ -79,3 +79,9 @@ moon run cmd/demo --target wasm-gc
 ```
 
 [评估与复现](docs/evaluation.md)提供数据来源、与 Drain3 的对照、吞吐量和内存记录。[Drain 论文](https://doi.org/10.1109/ICWS.2017.13)是算法来源，[Drain3](https://github.com/logpai/Drain3)（MIT）用于独立对照。项目采用 [MIT 许可证](LICENSE)。
+
+## 网络地址预处理
+
+默认使用预处理版本 1。通过 `Engine::new(mask_profile=2)` 或训练、分析命令的 `--mask-profile 2` 启用网络版本。它可识别 `192.0.2.1:443`、`::ffff:192.0.2.1`、`fe80::1%eth0` 和 `[fe80::1%eth0]:443`。端口必须为 1–5 位十进制数字，数值在 0–65535。作用域标识支持 ASCII 字母、数字、下划线、点和连字符。
+
+参数保留完整 token 的原始值，端点类型分别为 ipv4_endpoint 和 ipv6_endpoint。模型自动保存预处理版本，恢复训练使用保存的版本。

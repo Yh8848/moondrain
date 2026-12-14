@@ -23,17 +23,17 @@ Input defaults to stdin. Match emits one JSON object per nonblank line.
 Other commands emit a JSON array of templates sorted by frequency.
 Engine options: --threshold (0.7), --depth (2), --max-children (32),
                 --capacity (1024).
-Use --config FILE for serializable preprocessing settings.
+Use --config FILE for serializable preprocessing settings. --mask-profile 2 enables network addresses.
 Template commands accept --format json|csv|table (default: json).
 `;
 
 const options = Object.fromEntries([
-  ...['input', 'model', 'other', 'top', 'format', 'threshold', 'depth', 'max-children', 'capacity', 'config']
+  ...['input', 'model', 'other', 'top', 'format', 'threshold', 'depth', 'max-children', 'capacity', 'config', 'mask-profile']
     .map(key => [key, { type: 'string' }]),
   ['resume', { type: 'boolean' }],
 ]);
 
-const engineOptions = ['threshold', 'depth', 'max-children', 'capacity', 'config'];
+const engineOptions = ['threshold', 'depth', 'max-children', 'capacity', 'config', 'mask-profile'];
 const accepted = {
   train: ['input', 'model', 'resume', 'format', ...engineOptions],
   match: ['input', 'model'],
@@ -84,7 +84,7 @@ async function run(args) {
     process.stdout.write(help);
     return;
   }
-  if (command === '--version') { process.stdout.write('moondrain 0.3.0\n'); return; }
+  if (command === '--version') { process.stdout.write('moondrain 0.4.0\n'); return; }
   if (!Object.hasOwn(accepted, command)) throw new Error(`unknown command: ${command}`);
   const { values } = parseArgs({ args: flags, options });
   for (const key of Object.keys(values)) {
@@ -109,15 +109,16 @@ async function run(args) {
   if (['inspect', 'export', 'validate', 'explain', 'match', 'diff', 'stats'].includes(command) || values.resume) {
     engine = await loadModel(bridge, values.model);
   } else {
-    const create = values.config ? bridge.configure : bridge.create;
+    const create = values.config ? bridge.configure_profile : bridge.create_profile;
     engine = create(
       Number(values.threshold ?? 0.7),
       integer(values.depth, 'depth', 0, 2),
       integer(values['max-children'], 'max-children', 1, 32),
       integer(values.capacity, 'capacity', 1, 1024),
+      integer(values['mask-profile'], 'mask-profile', 0, 1),
       values.config ? await readFile(values.config, 'utf8') : undefined,
     );
-    if (engine == null) throw new Error('invalid threshold or depth (threshold: (0, 1], depth: 0–16)');
+    if (engine == null) throw new Error('invalid engine settings (threshold: (0, 1], depth: 0–16, mask-profile: 0–2)');
   }
 
   if (command === 'diff') {
@@ -164,3 +165,4 @@ run(process.argv.slice(2)).catch(error => {
   process.stderr.write(`moondrain: ${error.message}\n`);
   process.exitCode = 1;
 });
+

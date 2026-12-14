@@ -47,6 +47,15 @@ test('train, resume, inspect, and match through the CLI', () => {
     assert.equal(success(['analyze', '--config', config, '--threshold', '0.5'],
       'HTTP GET /users 200\nHTTP GET /users 500')[0].length, 2);
     assert.equal(run(['analyze', '--config', config], 'x'.repeat(101)).status, 1);
+    assert.equal(success(['analyze', '--mask-profile', '2'],
+      'peer [::1]:443 ready\npeer [::ffff:192.0.2.1]:8080 ready')[0][0].count, 2);
+    success(['train', '--model', join(directory, 'network.json'), '--mask-profile', '2'],
+      'peer [fe80::1%eth0]:443 ready');
+    const networkMatch = success(['match', '--model', join(directory, 'network.json')],
+      'peer [::1]:8080 ready')[0];
+    assert.equal(networkMatch.event.parameters[0].kind, 'ipv6_endpoint');
+    assert.equal(networkMatch.event.parameters[0].value, '[::1]:8080');
+    assert.equal(run(['train', '--model', model, '--resume', '--mask-profile', '2']).status, 1);
     const failed = run(['train', '--resume', '--input', input + '.missing', '--model', model]);
     assert.equal(failed.status, 1);
     assert.match(failed.stderr, /ENOENT/);

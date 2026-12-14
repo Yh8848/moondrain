@@ -35,8 +35,11 @@ CLI 用 --config examples/preprocessing.json 加载同一 Settings。配置按�
 
 ## 模型格式与兼容
 
-版本 2 在版本 1 的模板、路由、配置和计数之外增加 settings。加载版本 1 时采用默认预处理配置。无法识别的版本、重复 ID、非法计数、路径与模板不一致或超分支限制的模型会返回错误。核心 restore 接受 JSON 值，文本解析与重复键检查由调用方负责。
+当前模型格式为版本 3，包含 mask_profile。版本 2 在版本 1 的基础上增加 settings。加载版本 1 时恢复早期数字、IP 和 UUID 掩码，mask_profile 为 0。加载版本 2 时恢复 v0.2/v0.3 的内置掩码，mask_profile 为 1。新引擎默认使用 1，启用新增网络地址识别时指定 2。保存后写入版本 3 并记录实际 mask_profile。无法识别的版本、重复 ID、非法计数、路径与模板不一致或超分支限制的模型会返回错误。核心 restore 接受 JSON 值，文本解析与重复键检查由调用方负责。
 
 两个 CLI 在读取模型前检查文件大小，上限为 64 MiB。该检查适用于本地单写入者文件，不提供并发修改下的事务隔离。
 
 Int64 训练时钟及 processed 在 JSON 中使用十进制字符串，以保持跨后端精度。模板 ID 和单模板 count 为 Int32。TrainingChange 的 evicted_id=0 表示该次未淘汰模板，previous_template 为空表示首次创建。
+
+
+网络地址预处理针对日志中完整的单个 token。IPv6 混合文本按 RFC 4291 第 2.2 节验证地址组数，作用域文本参考 RFC 4007 第 11 节，接受范围见 README。方括号端点按主机和端口分别校验。[RFC 4291](https://www.rfc-editor.org/rfc/rfc4291.html#section-2.2) · [RFC 4007](https://www.rfc-editor.org/rfc/rfc4007.html#section-11)

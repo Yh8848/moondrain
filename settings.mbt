@@ -107,7 +107,16 @@ fn Engine::masked(self : Engine, words : Array[String]) -> Array[Token] {
       }
     }
     if self.settings.builtin_masks {
-      mask(word)
+      if self.mask_profile == 2 {
+        mask_network(word)
+      } else {
+        let token = mask(word)
+        if self.mask_profile == 0 && token is Custom(_) {
+          Literal(word)
+        } else {
+          token
+        }
+      }
     } else {
       Literal(word)
     }

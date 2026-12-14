@@ -21,7 +21,7 @@ node --test cmd/cli.test.cjs
 
 ## 兼容与交付范围
 
-核心库与平台 I/O 分离，MoonBit Native CLI 承载文件和标准输入，另保留 Node.js 适配器。模型为版本化 JSON，当前版本为 2，兼容版本 1，包含预处理配置、模板 token 类型、计数、索引路径及最近训练时间。保存使用同一目录下的临时文件再重命名。模型写入按单写入者使用。
+核心库与平台 I/O 分离，MoonBit Native CLI 承载文件和标准输入，另保留 Node.js 适配器。模型为版本化 JSON，当前版本为 3，兼容版本 1 和 2，包含预处理配置、模板 token 类型、计数、索引路径及最近训练时间。保存使用同一目录下的临时文件再重命名。模型写入按单写入者使用。
 
 核心公开仓库采用 MIT 许可证。算法参考 Drain 论文，Drain3 和 LogHub 数据只用于评估。评估工具需要 Python，正常运行只需要 MoonBit 构建的库或 Node.js CLI。
 
@@ -32,3 +32,4 @@ node --test cmd/cli.test.cjs
 与早期质量规划的差距包括测试函数数量尚未达到 200，自定义掩码采用前后缀规则。IP 与时间戳识别范围见 README。使用这些功能范围和实际评测结果核对申报承诺。
 
 v0.3.0 可用 --format csv 或 --format table 输出模板统计，match 和 explain 继续按行输出 JSON。CSV 对模板中的双引号执行完整转义。
+

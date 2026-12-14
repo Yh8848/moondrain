@@ -8,6 +8,7 @@ struct Engine {
   max_children : Int32
   capacity : Int32
   settings : Settings
+  mask_profile : Int32
   mut clock : Int64
   mut next_id : Int32
   lru : Map[Int32, Links]
@@ -42,6 +43,7 @@ pub fn Engine::new(
   max_children~ : Int32 = 32,
   capacity~ : Int32 = 1024,
   settings~ : Settings = Settings::default(),
+  mask_profile~ : Int32 = 1,
 ) -> Engine? {
   if threshold > 0.0 &&
     threshold <= 1.0 &&
@@ -49,7 +51,9 @@ pub fn Engine::new(
     depth <= 16 &&
     max_children > 0 &&
     capacity > 0 &&
-    settings.valid() {
+    settings.valid() &&
+    mask_profile >= 0 &&
+    mask_profile <= 2 {
     Some({
       roots: {},
       clusters: {},
@@ -57,6 +61,7 @@ pub fn Engine::new(
       depth,
       max_children,
       capacity,
+      mask_profile,
       settings: {
         ..settings,
         rules: settings.rules.copy(),

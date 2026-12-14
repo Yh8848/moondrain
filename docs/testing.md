@@ -29,3 +29,12 @@ moon coverage report -f full_summary -p Yh8848/moondrain
 ## 维护
 
 新增功能先明确公开行为和错误边界，修复缺陷附上可复现的回归输入。格式化后运行受影响测试，变更 JSON 模型时同时验证旧版本恢复。评估工具的 Python 依赖为 drain3==0.9.11，正常库调用和原生 CLI 独立于 Python。
+
+## 地址对照测试
+
+Python 标准库 ipaddress 生成 384 组合法与非法地址输入，核对 MoonBit 输出的参数类型和原始值。另有真实 v0.3 模型固定样本，用于校验恢复后的预处理语义。
+
+```sh
+moon build cmd/bridge --target js --release
+python tools/network-oracle.py | node tools/network-oracle.cjs
+```

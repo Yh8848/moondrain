@@ -101,3 +101,48 @@ pub fn render(
 ) -> String? {
   engine.render(format, top~)
 }
+
+///|
+#export_name("create_profile")
+pub fn create_profile(
+  threshold : Double,
+  depth : Int32,
+  children : Int32,
+  capacity : Int32,
+  profile : Int32,
+) -> @moondrain.Engine? {
+  @moondrain.Engine::new(
+    threshold~,
+    depth~,
+    max_children=children,
+    capacity~,
+    mask_profile=profile,
+  )
+}
+
+///|
+#export_name("configure_profile")
+pub fn configure_profile(
+  threshold : Double,
+  depth : Int32,
+  children : Int32,
+  capacity : Int32,
+  profile : Int32,
+  text : String,
+) -> @moondrain.Engine? {
+  try {
+    let settings : @moondrain.Settings = @json.from_json(
+      @json.parse(text, reject_duplicate_keys=true),
+    )
+    @moondrain.Engine::new(
+      threshold~,
+      depth~,
+      max_children=children,
+      capacity~,
+      mask_profile=profile,
+      settings~,
+    )
+  } catch {
+    _ => None
+  }
+}
