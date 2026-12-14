@@ -21,14 +21,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - uses: hustcer/setup-moonbit@v1.22
-        if: runner.os != 'Windows'
-      - name: Install MoonBit on Windows
+      - name: Provide unzip on Windows
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          Invoke-RestMethod https://cli.moonbitlang.com/install/powershell.ps1 | Invoke-Expression
-          "$env:USERPROFILE\.moon\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          "C:\Program Files\Git\usr\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+      - uses: hustcer/setup-moonbit@v1.22
       - uses: ilammy/msvc-dev-cmd@v1
         if: runner.os == 'Windows'
       - run: moon version --all
