@@ -18,12 +18,20 @@ fn strict_specificity(template : Array[Token], input : Array[Token]) -> Int32 {
 pub fn Engine::match_line(self : Engine, line : String) -> Event? {
   let words = tokenize(line)
   let input = words.map(mask)
-  guard self.groups.get(input.length()) is Some(candidates) else { return None }
-  let mut best = None
+  let candidates = self.candidates(input)
+  let mut best : Cluster? = None
   let mut best_score = -1
   for candidate in candidates {
     let score = strict_specificity(candidate.tokens, input)
-    if score > best_score {
+    if score >= 0 &&
+      (
+        score > best_score ||
+        (
+          score == best_score &&
+          best is Some(previous) &&
+          candidate.id < previous.id
+        )
+      ) {
       best = Some(candidate)
       best_score = score
     }

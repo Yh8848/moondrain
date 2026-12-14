@@ -13,7 +13,7 @@ test "training includes the threshold and breaks ties by earliest cluster" {
 
 ///|
 test "strict matching accepts generalized words and rejects changed constants" {
-  let engine = @moondrain.Engine::new(threshold=0.75).unwrap()
+  let engine = @moondrain.Engine::new(threshold=0.75, depth=1).unwrap()
   ignore(engine.learn("node a online now"))
   let general = engine.learn("node b online now").unwrap()
   let matched = engine.match_line("node c online now").unwrap()
