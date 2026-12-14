@@ -21,17 +21,20 @@ Engine options: --threshold (0.7), --depth (2), --max-children (32),
 `;
 
 const options = Object.fromEntries([
-  ...['input', 'model', 'top', 'threshold', 'depth', 'max-children', 'capacity']
+  ...['input', 'model', 'top', 'threshold', 'depth', 'max-children', 'capacity', 'config']
     .map(key => [key, { type: 'string' }]),
   ['resume', { type: 'boolean' }],
 ]);
 
-const engineOptions = ['threshold', 'depth', 'max-children', 'capacity'];
+const engineOptions = ['threshold', 'depth', 'max-children', 'capacity', 'config'];
 const accepted = {
   train: ['input', 'model', 'resume', ...engineOptions],
   match: ['input', 'model'],
   analyze: ['input', 'top', ...engineOptions],
   inspect: ['model', 'top'],
+  export: ['model', 'top'],
+  validate: ['model'],
+  explain: ['input', 'model'],
 };
 
 function integer(value, label, min, fallback) {
@@ -65,6 +68,7 @@ async function run(args) {
     process.stdout.write(help);
     return;
   }
+  if (command === '--version') { process.stdout.write('moondrain 0.2.0\n'); return; }
   if (!Object.hasOwn(accepted, command)) throw new Error(`unknown command: ${command}`);
   const { values } = parseArgs({ args: flags, options });
   for (const key of Object.keys(values)) {
@@ -84,20 +88,22 @@ async function run(args) {
   }
 
   let engine;
-  if (command === 'inspect' || command === 'match' || values.resume) {
+  if (['inspect', 'export', 'validate', 'explain', 'match'].includes(command) || values.resume) {
     engine = bridge.restore(await readFile(values.model, 'utf8'));
     if (engine == null) throw new Error(`invalid or unsupported model: ${values.model}`);
   } else {
-    engine = bridge.create(
+    const create = values.config ? bridge.configure : bridge.create;
+    engine = create(
       Number(values.threshold ?? 0.7),
       integer(values.depth, 'depth', 0, 2),
       integer(values['max-children'], 'max-children', 1, 32),
       integer(values.capacity, 'capacity', 1, 1024),
+      values.config ? await readFile(values.config, 'utf8') : undefined,
     );
     if (engine == null) throw new Error('invalid threshold or depth (threshold: (0, 1], depth: 0–16)');
   }
 
-  if (command !== 'inspect') {
+  if (!['inspect', 'export', 'validate'].includes(command)) {
     const input = values.input && values.input !== '-' ?
       createReadStream(values.input, { encoding: 'utf8' }) : process.stdin;
     const lines = createInterface({ input, crlfDelay: Infinity });
@@ -106,12 +112,14 @@ async function run(args) {
       for await (const line of lines) {
         lineNumber += 1;
         if (/^[ \t\r\n]*$/.test(line)) continue;
-        if (command === 'match') {
+        if (command === 'explain') {
+          await emit(bridge.explain(engine, line));
+        } else if (command === 'match') {
           const event = bridge.match_line(engine, line);
           await emit(event ? `{"line":${lineNumber},"event":${event}}` :
             JSON.stringify({ line: lineNumber, event: null, message: line }));
         } else {
-          bridge.learn(engine, line);
+          if (!bridge.learn(engine, line)) throw new Error(`input rejected at line ${lineNumber}: resource limit or exhausted counters`);
         }
       }
     } finally {
@@ -121,7 +129,9 @@ async function run(args) {
   }
 
   if (command === 'train') await saveModel(values.model, bridge.snapshot(engine));
-  if (command !== 'match') {
+  if (command === 'validate') {
+    await emit('{"valid":true}');
+  } else if (command !== 'match' && command !== 'explain') {
     const summary = bridge.summary(engine);
     await emit(top === Infinity ? summary : JSON.stringify(JSON.parse(summary).slice(0, top)));
   }

@@ -138,7 +138,6 @@ fn Engine::learn_tokens(self : Engine, input : Array[Token]) -> Cluster? {
   if self.clock == 9223372036854775807L || self.next_id == 2147483647 {
     return None
   }
-  self.clock += 1L
   let candidates = self
     .candidates(input)
     .filter(fn(cluster) {
@@ -146,7 +145,12 @@ fn Engine::learn_tokens(self : Engine, input : Array[Token]) -> Cluster? {
         index >= input.length() || cluster.tokens[index] == input[index]
       })
     })
-  match choose_cluster(candidates, input, self.threshold) {
+  let selected = choose_cluster(candidates, input, self.threshold)
+  if selected is Some(cluster) && cluster.count == 2147483647 {
+    return None
+  }
+  self.clock += 1L
+  match selected {
     Some(cluster) => {
       let mut reroute = false
       for index, token in input {

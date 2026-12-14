@@ -46,7 +46,9 @@ pub fn Engine::restore(value : Json) -> Engine raise {
   let normalized = match value {
     Object(fields) => {
       let fields = fields.copy()
-      if !fields.contains("settings") {
+      if fields.get("version") is Some(version) &&
+        version.stringify() == "1" &&
+        !fields.contains("settings") {
         fields["settings"] = @json.ToJson::to_json(Settings::default())
       }
       @json.ToJson::to_json(fields)

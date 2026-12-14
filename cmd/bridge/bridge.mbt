@@ -48,3 +48,34 @@ pub fn summary(engine : @moondrain.Engine) -> String {
 pub fn snapshot(engine : @moondrain.Engine) -> String {
   engine.snapshot().stringify()
 }
+
+///|
+#export_name("explain")
+pub fn explain(engine : @moondrain.Engine, line : String) -> String {
+  @json.ToJson::to_json(engine.explain(line)).stringify()
+}
+
+///|
+#export_name("configure")
+pub fn configure(
+  threshold : Double,
+  depth : Int32,
+  children : Int32,
+  capacity : Int32,
+  text : String,
+) -> @moondrain.Engine? {
+  try {
+    let settings : @moondrain.Settings = @json.from_json(
+      @json.parse(text, reject_duplicate_keys=true),
+    )
+    @moondrain.Engine::new(
+      threshold~,
+      depth~,
+      max_children=children,
+      capacity~,
+      settings~,
+    )
+  } catch {
+    _ => None
+  }
+}

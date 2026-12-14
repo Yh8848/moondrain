@@ -1,0 +1,11 @@
+{
+  "rules": [
+    {"name": "request_id", "prefix": "REQ-", "suffix": ""}
+  ],
+  "protected_positions": [3],
+  "delimiters": "=",
+  "max_line_length": 1048576,
+  "max_tokens": 4096,
+  "max_token_length": 65536,
+  "builtin_masks": true
+}

@@ -63,6 +63,9 @@ fn Engine::words(self : Engine, line : String) -> Array[String]? {
   if line.length() > self.settings.max_line_length {
     return None
   }
+  if self.settings.delimiters.is_empty() {
+    return self.checked_words(tokenize(line))
+  }
   let normalized = StringBuilder()
   for ch in line {
     if self.settings.delimiters.contains(ch.to_string()) {
@@ -71,7 +74,14 @@ fn Engine::words(self : Engine, line : String) -> Array[String]? {
       normalized.write_char(ch)
     }
   }
-  let words = tokenize(normalized.to_string())
+  self.checked_words(tokenize(normalized.to_string()))
+}
+
+///|
+fn Engine::checked_words(
+  self : Engine,
+  words : Array[String],
+) -> Array[String]? {
   if words.length() > self.settings.max_tokens {
     return None
   }

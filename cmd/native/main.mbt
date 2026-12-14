@@ -38,9 +38,12 @@ async fn run(args : Array[String]) -> Unit {
     "train" =>
       [
         "input", "model", "resume", "threshold", "depth", "capacity", "max-children",
+        "config",
       ]
     "analyze" =>
-      ["input", "top", "threshold", "depth", "capacity", "max-children"]
+      [
+        "input", "top", "threshold", "depth", "capacity", "max-children", "config",
+      ]
     "match" | "explain" => ["input", "model"]
     "inspect" | "export" => ["model", "top"]
     "validate" => ["model"]
@@ -77,7 +80,7 @@ async fn run(args : Array[String]) -> Unit {
     command == "validate" ||
     options.contains("resume") {
     if options.contains("resume") {
-      for key in ["threshold", "depth", "capacity", "max-children"] {
+      for key in ["threshold", "depth", "capacity", "max-children", "config"] {
         if options.contains(key) {
           raise Usage("--resume uses saved settings")
         }
@@ -96,6 +99,13 @@ async fn run(args : Array[String]) -> Unit {
         depth=int_option(options, "depth", 2),
         capacity=int_option(options, "capacity", 1024),
         max_children=int_option(options, "max-children", 32),
+        settings=match options.get("config") {
+          Some(path) =>
+            @json.from_json(
+              @json.parse(@fs.read_text(path), reject_duplicate_keys=true),
+            )
+          None => @moondrain.Settings::default()
+        },
       )
       is Some(engine) else {
       raise Usage("invalid engine configuration")
