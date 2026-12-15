@@ -1,0 +1,89 @@
+{
+  "node": "v24.21.0",
+  "result": [
+    {
+      "version": "baseline",
+      "repetition": 1,
+      "name": "single-json",
+      "iterations": 1000000,
+      "seconds": 2.4563019,
+      "operationsPerSecond": 407116,
+      "peakRssKiB": 130496,
+      "capacity": 1024,
+      "children": 32,
+      "active": 1,
+      "treeNodes": 3,
+      "modelBytes": null
+    },
+    {
+      "version": "current",
+      "repetition": 1,
+      "name": "single-json",
+      "iterations": 1000000,
+      "seconds": 2.4554317,
+      "operationsPerSecond": 407260,
+      "peakRssKiB": 130952,
+      "capacity": 1024,
+      "children": 32,
+      "active": 1,
+      "treeNodes": 3,
+      "modelBytes": null
+    },
+    {
+      "version": "baseline",
+      "repetition": 2,
+      "name": "single-json",
+      "iterations": 1000000,
+      "seconds": 2.5681659000000003,
+      "operationsPerSecond": 389383,
+      "peakRssKiB": 130844,
+      "capacity": 1024,
+      "children": 32,
+      "active": 1,
+      "treeNodes": 3,
+      "modelBytes": null
+    },
+    {
+      "version": "current",
+      "repetition": 2,
+      "name": "single-json",
+      "iterations": 1000000,
+      "seconds": 2.4596831999999997,
+      "operationsPerSecond": 406556,
+      "peakRssKiB": 130272,
+      "capacity": 1024,
+      "children": 32,
+      "active": 1,
+      "treeNodes": 3,
+      "modelBytes": null
+    },
+    {
+      "version": "baseline",
+      "repetition": 3,
+      "name": "single-json",
+      "iterations": 1000000,
+      "seconds": 2.8250712000000004,
+      "operationsPerSecond": 353973,
+      "peakRssKiB": 129760,
+      "capacity": 1024,
+      "children": 32,
+      "active": 1,
+      "treeNodes": 3,
+      "modelBytes": null
+    },
+    {
+      "version": "current",
+      "repetition": 3,
+      "name": "single-json",
+      "iterations": 1000000,
+      "seconds": 2.5577422,
+      "operationsPerSecond": 390970,
+      "peakRssKiB": 129804,
+      "capacity": 1024,
+      "children": 32,
+      "active": 1,
+      "treeNodes": 3,
+      "modelBytes": null
+    }
+  ]
+}
