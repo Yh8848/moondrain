@@ -18,6 +18,18 @@ fn strict_specificity(template : Array[Token], input : Array[Token]) -> Int32 {
 pub fn Engine::match_line(self : Engine, line : String) -> Event? {
   guard self.words(line) is Some(words) else { return None }
   let input = self.masked(words)
+  self.find_match(input).map(fn(cluster) { cluster.event(words) })
+}
+
+///|
+/// Check membership without materializing parameters. Does not update state.
+pub fn Engine::contains(self : Engine, line : String) -> Bool {
+  guard self.words(line) is Some(words) else { return false }
+  self.find_match(self.masked(words)) is Some(_)
+}
+
+///|
+fn Engine::find_match(self : Engine, input : Array[Token]) -> Cluster? {
   let candidates = self.candidates(input)
   let mut best : Cluster? = None
   let mut best_score = -1
@@ -36,5 +48,5 @@ pub fn Engine::match_line(self : Engine, line : String) -> Event? {
       best_score = score
     }
   }
-  best.map(fn(cluster) { cluster.event(words) })
+  best
 }

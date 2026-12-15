@@ -10,6 +10,18 @@ pub fn create(
 }
 
 ///|
+#export_name("observe")
+pub fn observe(engine : @moondrain.Engine, line : String) -> Bool {
+  engine.observe(line)
+}
+
+///|
+#export_name("contains")
+pub fn contains(engine : @moondrain.Engine, line : String) -> Bool {
+  engine.contains(line)
+}
+
+///|
 #export_name("restore")
 pub fn restore(text : String) -> @moondrain.Engine? {
   Some(

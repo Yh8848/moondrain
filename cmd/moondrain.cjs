@@ -84,7 +84,7 @@ async function run(args) {
     process.stdout.write(help);
     return;
   }
-  if (command === '--version') { process.stdout.write('moondrain 0.4.0\n'); return; }
+  if (command === '--version') { process.stdout.write('moondrain 0.5.0\n'); return; }
   if (!Object.hasOwn(accepted, command)) throw new Error(`unknown command: ${command}`);
   const { values } = parseArgs({ args: flags, options });
   for (const key of Object.keys(values)) {
@@ -144,7 +144,7 @@ async function run(args) {
           await emit(event ? `{"line":${lineNumber},"event":${event}}` :
             JSON.stringify({ line: lineNumber, event: null, message: line }));
         } else {
-          if (!bridge.learn(engine, line)) throw new Error(`input rejected at line ${lineNumber}: resource limit or exhausted counters`);
+          if (!bridge.observe(engine, line)) throw new Error(`input rejected at line ${lineNumber}: resource limit or exhausted counters`);
         }
       }
     } finally {
@@ -165,4 +165,3 @@ run(process.argv.slice(2)).catch(error => {
   process.stderr.write(`moondrain: ${error.message}\n`);
   process.exitCode = 1;
 });
-

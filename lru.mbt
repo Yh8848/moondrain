@@ -20,6 +20,9 @@ fn Engine::detach(self : Engine, id : Int32) -> Unit {
 
 ///|
 fn Engine::refresh(self : Engine, id : Int32) -> Unit {
+  if self.newest == Some(id) {
+    return
+  }
   self.detach(id)
   self.lru[id] = { previous: self.newest, next: None, }
   match self.newest {

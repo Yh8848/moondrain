@@ -136,6 +136,14 @@ pub fn Engine::learn(self : Engine, line : String) -> ClusterInfo? {
 }
 
 ///|
+/// Learn without materializing a template or parameter result.
+/// Returns false for blank, over-limit, or exhausted inputs.
+pub fn Engine::observe(self : Engine, line : String) -> Bool {
+  guard self.words(line) is Some(words) else { return false }
+  self.learn_tokens(self.masked(words)) is Some(_)
+}
+
+///|
 fn Engine::learn_tokens(self : Engine, input : Array[Token]) -> Cluster? {
   if input.is_empty() {
     return None

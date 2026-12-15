@@ -40,7 +40,7 @@ async fn run(args : Array[String]) -> Unit {
     return
   }
   if args[0] == "--version" {
-    @stdio.stdout.text.write("moondrain 0.4.0\n")
+    @stdio.stdout.text.write("moondrain 0.5.0\n")
     return
   }
   let command = args[0]
@@ -179,7 +179,7 @@ async fn run(args : Array[String]) -> Unit {
       } else if command == "explain" {
         output(@json.ToJson::to_json(engine.explain(line)))
       } else {
-        guard engine.learn(line) is Some(_) else {
+        guard engine.observe(line) else {
           raise Usage("engine counters exhausted")
         }
       }

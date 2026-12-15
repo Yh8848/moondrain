@@ -6,6 +6,8 @@
 | --- | --- |
 | Engine::learn | 学习并返回模板 ID、文本及计数 |
 | Engine::learn_event | 学习并返回模板和原始参数 |
+| Engine::observe | 只执行训练并返回是否成功，省去模板和参数结果构造 |
+| Engine::contains | 只读判断是否匹配，省去参数结果构造 |
 | Engine::update | 返回 created、updated 或 matched 事件，以及前一模板和被淘汰的 ID |
 | Engine::match_line | 严格只读匹配，未命中返回 None |
 | Engine::explain | 输出 token、候选、训练分数、严格约束数和实际匹配结果 |
