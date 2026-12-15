@@ -4,6 +4,8 @@ MoonDrain learns templates from single-line logs as they arrive. The MoonBit lib
 
 [算法架构](docs/architecture.md) · [API 与配置](docs/api.md) · [测试](docs/testing.md) · [评估](docs/evaluation.md) · [验收](docs/acceptance.md)
 
+[性能与容量报告](docs/performance.md)提供轻量训练、多模板检索、百万次淘汰、只读匹配及万模板恢复的三次独立运行结果。
+
 ## 快速开始
 
 安装 MoonBit 工具链和平台 C 编译器，Windows 使用 MSVC。在仓库根目录执行：
