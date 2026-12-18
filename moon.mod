@@ -1,6 +1,6 @@
 name = "Yh8848/moondrain"
 
-version = "0.6.0"
+version = "0.7.0"
 
 repository = "https://github.com/Yh8848/moondrain"
 

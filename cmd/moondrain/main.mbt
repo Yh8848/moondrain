@@ -40,7 +40,7 @@ async fn run(args : Array[String]) -> Unit {
     return
   }
   if args[0] == "--version" {
-    @stdio.stdout.text.write("moondrain 0.6.0\n")
+    @stdio.stdout.text.write("moondrain 0.7.0\n")
     return
   }
   let command = args[0]

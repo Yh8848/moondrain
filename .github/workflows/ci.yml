@@ -49,6 +49,7 @@ jobs:
       - run: moon test --target js
       - run: moon build cmd/bridge --target js --release
       - run: node --test cmd/cli.test.cjs
+      - run: node tools/model-interop.cjs _build/native/release/build/cmd/moondrain/moondrain.exe
       - run: python tools/network-oracle.py | node tools/network-oracle.cjs
       - run: moon run cmd/demo --target wasm-gc
       - run: moon test --target wasm-gc --enable-coverage

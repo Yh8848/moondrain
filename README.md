@@ -45,7 +45,7 @@ node cmd/moondrain.cjs match --input examples/next-release.log --model _build/or
 ## 在 MoonBit 中使用
 
 ```sh
-moon add Yh8848/moondrain@0.6.0
+moon add Yh8848/moondrain@0.7.0
 ```
 
 在使用方的 `moon.pkg` 中导入 `"Yh8848/moondrain"`：
