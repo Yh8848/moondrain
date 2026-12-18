@@ -64,7 +64,7 @@ pub fn snapshot(engine : @moondrain.Engine) -> String {
 ///|
 #export_name("explain")
 pub fn explain(engine : @moondrain.Engine, line : String) -> String {
-  @json.ToJson::to_json(engine.explain(line)).stringify()
+  @json.ToJson::to_json(engine.explain_detailed(line)).stringify()
 }
 
 ///|

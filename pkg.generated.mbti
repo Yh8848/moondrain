@@ -16,6 +16,14 @@ pub suberror ModelError {
 
 // Types and methods
 #derive(@json.ToJson)
+pub(all) struct CandidateConflict {
+  id : Int32
+  index : Int32
+  expected : String
+  actual : String
+}
+
+#derive(@json.ToJson)
 pub(all) struct CandidateScore {
   id : Int32
   training_similarity : Double
@@ -33,6 +41,7 @@ type Engine
 pub fn Engine::contains(Self, String) -> Bool
 pub fn Engine::diff(Self, Self) -> ModelDiff
 pub fn Engine::explain(Self, String) -> Explanation
+pub fn Engine::explain_detailed(Self, String) -> MatchTrace
 pub fn Engine::learn(Self, String) -> ClusterInfo?
 pub fn Engine::learn_event(Self, String) -> Event?
 pub fn Engine::match_line(Self, String) -> Event?
@@ -74,6 +83,14 @@ pub(all) struct MaskRule {
   prefix : String
   suffix : String
 }
+
+pub(all) struct MatchTrace {
+  explanation : Explanation
+  reason : String
+  prefix_depth : Int32
+  conflicts : Array[CandidateConflict]
+}
+pub impl @json.ToJson for MatchTrace
 
 #derive(@json.ToJson)
 pub(all) struct ModelDiff {

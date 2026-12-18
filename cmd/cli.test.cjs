@@ -38,6 +38,10 @@ test('train, resume, inspect, and match through the CLI', () => {
     assert.match(run(['inspect', '--model', model, '--format', 'table']).stdout, /^ID\tCOUNT\tTEMPLATE/);
     assert.deepEqual(success(['diff', '--model', model, '--other', model])[0].added, []);
     assert.equal(success(['explain', '--model', model], 'User 100 placed order 101')[0].selected.cluster.id, 1);
+    const trace = success(['explain', '--model', model], 'User 100 placed other 101')[0];
+    assert.equal(trace.reason, 'token_conflict');
+    assert.equal(trace.selected, null);
+    assert.deepEqual(trace.conflicts, [{ id: 1, index: 3, expected: 'literal order', actual: 'literal other' }]);
     const before = readFileSync(model, 'utf8');
     const config = join(directory, 'config.json');
     writeFileSync(config, JSON.stringify({

@@ -26,6 +26,10 @@ try {
   run(['train', '--model', model, '--resume'], 'User 40 completed order 93');
   assert.equal(JSON.parse(run(['inspect', '--model', model]))[0].count, 3);
   assert.equal(JSON.parse(run(['explain', '--model', model], 'User 50 completed order 94')).selected.cluster.id, 1);
+  const trace = JSON.parse(run(['explain', '--model', model], 'User 50 completed task 94'));
+  assert.equal(trace.reason, 'token_conflict');
+  assert.equal(trace.selected, null);
+  assert.deepEqual(trace.conflicts, [{ id: 1, index: 3, expected: 'literal order', actual: 'literal task' }]);
   const input = join(directory, 'log.txt');
   writeFileSync(input, logs);
   assert.equal(JSON.parse(run(['analyze', '--input', input]))[0].count, 2);
@@ -34,7 +38,7 @@ try {
   assert.match(run(['inspect', '--model', model, '--format', 'table']), /^ID\tCOUNT\tTEMPLATE/);
   assert.equal(JSON.parse(run(['stats', '--model', model])).processed, '3');
   assert.equal(JSON.parse(run(['diff', '--model', model, '--other', model])).added.length, 0);
-  assert.equal(run(['--version']), 'moondrain 0.5.0');
+  assert.equal(run(['--version']), 'moondrain 0.6.0');
   run(['train', '--model', model, '--capacity', '0'], '', 1);
   const config = join(directory, 'config.json');
   writeFileSync(config, JSON.stringify({

@@ -11,12 +11,15 @@
 | Engine::update | 返回 created、updated 或 matched 事件，以及前一模板和被淘汰的 ID |
 | Engine::match_line | 严格只读匹配，未命中返回 None |
 | Engine::explain | 输出 token、候选、训练分数、严格约束数和实际匹配结果 |
+| Engine::explain_detailed | 额外返回路由结果、实际前缀深度及每个被拒候选的首个 token 冲突 |
 | Engine::summaries | 按频次降序、ID 升序返回模板 |
 | Engine::stats | 返回训练量、创建量、淘汰量、活跃数和树节点数 |
 | Engine::diff | 比较两个模型的去重后模板文本，忽略 ID 和次数 |
 | Engine::snapshot / restore | 导出 JSON 或校验并恢复独立模型 |
 
 参数的 index 是分词后零基位置，value 保留该 token 原文，kind 表示内置类型、通配变量或自定义规则名。自定义分隔符会影响分词位置。界面渲染中的 <*> 可能来自不同类型，diff 比较渲染文本时会折叠这些类型差异。
+
+CLI 的 explain 保留原有 JSON 字段，并增加 reason、prefix_depth 和 conflicts。reason 可为 matched、token_conflict、no_length_group、no_prefix_candidate、input_limit 或 blank。conflicts 按候选 ID 排序，记录候选 ID、零基 token 位置、预期约束和实际内容。只有进入树候选集合且严格匹配失败的模板才会出现在 conflicts 中。CLI 会跳过空白行，库调用可返回 blank。
 
 ## Settings
 

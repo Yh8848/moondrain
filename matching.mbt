@@ -1,12 +1,13 @@
 ///|
-fn strict_specificity(template : Array[Token], input : Array[Token]) -> Int32 {
+// Negative values encode the first conflicting token as -(index + 1).
+fn strict_score(template : Array[Token], input : Array[Token]) -> Int32 {
   let mut exact = 0
   for index, token in template {
     if token == Any {
       continue
     }
     if token != input[index] {
-      return -1
+      return -index - 1
     }
     exact += 1
   }
@@ -30,11 +31,15 @@ pub fn Engine::contains(self : Engine, line : String) -> Bool {
 
 ///|
 fn Engine::find_match(self : Engine, input : Array[Token]) -> Cluster? {
-  let candidates = self.candidates(input)
+  pick_strict(self.candidates(input), input)
+}
+
+///|
+fn pick_strict(candidates : Array[Cluster], input : Array[Token]) -> Cluster? {
   let mut best : Cluster? = None
   let mut best_score = -1
   for candidate in candidates {
-    let score = strict_specificity(candidate.tokens, input)
+    let score = strict_score(candidate.tokens, input)
     if score >= 0 &&
       (
         score > best_score ||
