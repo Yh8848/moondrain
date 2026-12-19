@@ -84,7 +84,7 @@ async function run(args) {
     process.stdout.write(help);
     return;
   }
-  if (command === '--version') { process.stdout.write('moondrain 0.8.0\n'); return; }
+  if (command === '--version') { process.stdout.write('moondrain 0.9.0\n'); return; }
   if (!Object.hasOwn(accepted, command)) throw new Error(`unknown command: ${command}`);
   const { values } = parseArgs({ args: flags, options });
   for (const key of Object.keys(values)) {

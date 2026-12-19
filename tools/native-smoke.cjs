@@ -38,7 +38,7 @@ try {
   assert.match(run(['inspect', '--model', model, '--format', 'table']), /^ID\tCOUNT\tTEMPLATE/);
   assert.equal(JSON.parse(run(['stats', '--model', model])).processed, '3');
   assert.equal(JSON.parse(run(['diff', '--model', model, '--other', model])).added.length, 0);
-  assert.equal(run(['--version']), 'moondrain 0.8.0');
+  assert.equal(run(['--version']), 'moondrain 0.9.0');
   run(['train', '--model', model, '--capacity', '0'], '', 1);
   const config = join(directory, 'config.json');
   writeFileSync(config, JSON.stringify({

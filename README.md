@@ -1,5 +1,7 @@
 # MoonDrain
 
+[English quickstart](docs/quickstart.en.md) · [下载原生 CLI](https://github.com/Yh8848/moondrain/releases/latest)
+
 MoonDrain learns templates from single-line logs as they arrive. The MoonBit library keeps a bounded model in memory and returns template IDs, counts, and original parameters. A MoonBit Native CLI and a Node.js adapter stream files and stdin into the same engine.
 
 [算法架构](docs/architecture.md) · [API 与配置](docs/api.md) · [测试](docs/testing.md) · [评估](docs/evaluation.md) · [验收](docs/acceptance.md)
@@ -8,7 +10,7 @@ MoonDrain learns templates from single-line logs as they arrive. The MoonBit lib
 
 ## 快速开始
 
-安装 MoonBit 工具链和平台 C 编译器，Windows 使用 MSVC。在仓库根目录执行：
+从 GitHub Release 下载对应系统的原生 CLI，或安装 MoonBit 工具链和平台 C 编译器后从源码运行。Windows 原生构建使用 MSVC。以下命令在仓库根目录执行：
 
 ```sh
 moon run cmd/moondrain --target native -- train --input examples/orders.log --model _build/orders.json
@@ -45,7 +47,7 @@ node cmd/moondrain.cjs match --input examples/next-release.log --model _build/or
 ## 在 MoonBit 中使用
 
 ```sh
-moon add Yh8848/moondrain@0.8.0
+moon add Yh8848/moondrain@0.9.0
 ```
 
 在使用方的 `moon.pkg` 中导入 `"Yh8848/moondrain"`：

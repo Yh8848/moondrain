@@ -25,11 +25,17 @@ node --test cmd/cli.test.cjs
 
 核心公开仓库采用 MIT 许可证。算法参考 Drain 论文，Drain3 和 LogHub 数据只用于评估。评估工具需要 Python，正常运行只需要 MoonBit 构建的库或 Node.js CLI。
 
-## v0.2.0 质量证据
+## 验收证据
 
-核心测试包含 8,000 次固定种子容量淘汰与恢复操作。覆盖率可按 testing.md 复现，编译器覆盖点的实测值在当前发布说明中记录。独立集成测试验证原生 CLI 的管道、文件、保护字段、错误配置、模型续训与只读解释。另有十组标注数据、100 组合成差分场景和一千万条合成日志的运行结果。
+| 验收项 | 复核方式 |
+| --- | --- |
+| 源码与安装 | GitHub Release 提供原生程序，Mooncakes 提供可安装的库。 [GitHub Release](https://github.com/Yh8848/moondrain/releases/latest) · [Mooncakes](https://mooncakes.io/docs/Yh8848/moondrain) |
+| 正确性与恢复 | 核心测试包含 8,000 次固定种子容量淘汰与恢复操作。另以 2,400 次训练对照线性扫描并检查索引和恢复状态。 [测试说明](testing.md) |
+| 跨平台兼容 | 复核 Linux、Windows、macOS ARM64 的 CI 作业及 Native、JS 快照互通测试。 [CI](https://github.com/Yh8848/moondrain/actions) |
+| 真实数据与算法对照 | 十组标注数据共 20,000 行，并逐条比对 106 个合成场景的 525 个训练步骤。 [评估报告](evaluation.md) |
+| 性能与容量 | 独立运行多模板、淘汰、只读匹配和万模板恢复，另有千万条合成日志的稳定性结果。 [性能报告](performance.md) · [千万条测试](evaluation.md#千万条稳定性测试) |
 
 与早期质量规划的差距包括测试函数数量尚未达到 200，自定义掩码采用前后缀规则。IP 与时间戳识别范围见 README。使用这些功能范围和实际评测结果核对申报承诺。
 
-v0.3.0 可用 --format csv 或 --format table 输出模板统计，match 和 explain 继续按行输出 JSON。CSV 对模板中的双引号执行完整转义。
+使用 `--format csv` 或 `--format table` 可导出模板统计。 `match` 和 `explain` 继续按行输出 JSON。CSV 会转义模板中的双引号。
 
