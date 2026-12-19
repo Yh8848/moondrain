@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Native CLI 的 `match` 对未知日志输出 `message` 原文，与 JS CLI 一致。
+
 ## 0.9.0
 
 - 增加英文快速入门及原生命令行下载入口。

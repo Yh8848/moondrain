@@ -161,8 +161,8 @@ async fn run(args : Array[String]) -> Unit {
     defer (if file is Some(file) { file.close() })
     while true {
       let line = match file {
-        Some(file) => file.text.read_until("\n")
-        None => @stdio.stdin.text.read_until("\n")
+        Some(file) => file.text.read_line()
+        None => @stdio.stdin.text.read_line()
       }
       guard line is Some(line) else { break }
       line_number += 1
@@ -170,12 +170,15 @@ async fn run(args : Array[String]) -> Unit {
         continue
       }
       if command == "match" {
-        let event = engine.match_line(line)
-        let value = match event {
-          Some(event) => @json.ToJson::to_json(event)
-          None => @json.null
+        match engine.match_line(line) {
+          Some(event) =>
+            output({
+              "line": line_number,
+              "event": @json.ToJson::to_json(event),
+            })
+          None =>
+            output({ "line": line_number, "event": @json.null, "message": line })
         }
-        output({ "line": line_number, "event": value })
       } else if command == "explain" {
         output(@json.ToJson::to_json(engine.explain_detailed(line)))
       } else {

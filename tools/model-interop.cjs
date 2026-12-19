@@ -44,6 +44,16 @@ try {
   const traces = explain(native, nativeModel);
   assert.deepEqual(traces, explain(js, jsModel));
   assert.deepEqual(traces.map(trace => trace.reason), ['matched', 'no_prefix_candidate', 'no_prefix_candidate']);
+  const unknown = '  磁盘 "故障"\t ';
+  const matchInput = ['peer [::2]:8080 ready', '', unknown, 'disk missing'].join('\r\n');
+  const match = (command, model) => run(command, ['match', '--model', model], matchInput);
+  const records = match(native, nativeModel);
+  assert.deepEqual(records, match(js, jsModel));
+  assert.ok(records[0].event);
+  assert.deepEqual(records.slice(1), [
+    { line: 3, event: null, message: unknown },
+    { line: 4, event: null, message: 'disk missing' },
+  ]);
   assert.deepEqual(snapshot(nativeModel), expected);
   assert.deepEqual(snapshot(jsModel), expected);
   console.log('Native and JS models interchange and resume identically');
