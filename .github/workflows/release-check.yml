@@ -1,0 +1,60 @@
+name: Verify published CLI
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published version tag (e.g. v0.9.0)
+        required: true
+        type: string
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            asset: moondrain-linux-x86_64
+          - os: windows-latest
+            asset: moondrain-windows-x86_64.exe
+          - os: macos-15
+            asset: moondrain-macos-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      ASSET: ${{ matrix.asset }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Download release asset and verify SHA-256
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release download "$TAG" --pattern "$ASSET"
+          gh release view "$TAG" --json assets > assets.json
+          node -e '
+            const file = process.env.ASSET;
+            const asset = require("./assets.json").assets.find(a => a.name === file);
+            const hash = require("node:crypto").createHash("sha256")
+              .update(require("node:fs").readFileSync(file)).digest("hex");
+            require("node:assert/strict").equal(asset.digest, "sha256:" + hash);
+            console.log(file, hash);
+          '
+          chmod +x "$ASSET"
+      - name: Replay documented examples and resume training
+        run: node tools/release-check.cjs "$ASSET" "$TAG"

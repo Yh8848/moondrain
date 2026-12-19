@@ -19,6 +19,17 @@ node --test cmd/cli.test.cjs
 
 训练输出订单模板，计数 3。匹配的第一条记录带有模板 ID 1 和三个有序参数，第二条记录的 `event` 为 `null`。随后检查模型，计数仍为 3。集成测试还验证恢复训练及读取失败时旧模型文件仍可使用。
 
+## 复核已发布的原生程序
+
+在仓库根目录使用 Node.js 和下载好的原生程序运行以下检查。Windows 请替换为对应的 .exe 路径，macOS 请使用 ARM64 文件。版本参数应与下载的标签一致。
+
+```sh
+chmod +x ./moondrain-linux-x86_64
+node tools/release-check.cjs ./moondrain-linux-x86_64 v0.9.0
+```
+
+脚本在临时目录中核对版本、订单模板、三个参数和未知事件，确认只读操作后模型文件逐字节不变，再比较恢复训练与一次性训练的完整 JSON 模型。[发布包验证工作流](https://github.com/Yh8848/moondrain/actions/workflows/release-check.yml)在三个系统上从 GitHub Release 下载程序，核对 GitHub 提供的 SHA-256 并运行同一检查。仓库维护者可在 Run workflow 中指定已发布的版本标签重测。
+
 ## 兼容与交付范围
 
 核心库与平台 I/O 分离，MoonBit Native CLI 承载文件和标准输入，另保留 Node.js 适配器。模型为版本化 JSON，当前版本为 3，兼容版本 1 和 2，包含预处理配置、模板 token 类型、计数、索引路径及最近训练时间。保存使用同一目录下的临时文件再重命名。模型写入按单写入者使用。
