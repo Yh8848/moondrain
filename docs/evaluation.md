@@ -75,3 +75,19 @@ python tools/tune_bgl.py
 ```sh
 node tools/evaluate.cjs --long
 ```
+
+## v0.8.0 逐条对照与误差分析
+
+用固定 Drain3 版本对照 106 个合成场景的 525 个训练步骤。每步核对归组、该时刻的模板和累计计数，ID 按首次出现顺序归一化。场景包含模板泛化、长度分组、前缀隔离、空白和中文。差分失败会输出场景、步号、输入和双方结果。合成对照已进入 Linux CI，无需下载日志数据。
+
+十组公开日志共 20,000 行，默认配置下的指标与前次测量一致。机器可读结果包含归组精度、Pair F1、误合并与误拆分对数。每份 CSV 的 SHA-256 按 UTF-8 文本计算，换行统一为 LF。[v0.8.0 评估结果](evaluation-v08.jsonl)
+
+BGL 的后 1,000 行中，前半部分选择的阈值使 Pair F1 从 0.6168 提升到 0.8745。误拆分从 24,152 对降到 9,694 对，误合并从 6 对增至 38 对。这个结果说明同一数据集上的参数取舍，其他日志源仍需独立验证。
+
+```sh
+moon build cmd/bridge --target js --release
+python -m pip install -r tools/requirements-eval.txt
+python tools/evaluate.py --synthetic-only
+python tools/evaluate.py
+python tools/tune_bgl.py
+```

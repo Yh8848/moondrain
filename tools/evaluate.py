@@ -1,11 +1,13 @@
 """Compare partitions on pinned LogHub 2k labels; no dataset is vendored."""
 
+import argparse
 import csv
 import io
 import json
+import os
 import subprocess
-import time
 import hashlib
+import time
 from collections import Counter
 from pathlib import Path
 from urllib.request import urlopen
@@ -20,24 +22,37 @@ DATASETS = ("HDFS", "Hadoop", "BGL", "Spark", "Zookeeper",
             "Linux", "Apache", "OpenStack", "OpenSSH", "HPC")
 
 
-def moon_assignments(lines):
+def moon_assignments(lines, *, trace=False, depth=2, threshold=0.7):
+    command = ["node", "tools/evaluate.cjs"]
+    if trace:
+        command.append("--trace")
     result = subprocess.run(
-        ["node", "tools/evaluate.cjs"],
+        command,
         input=json.dumps(lines),
         cwd=ROOT,
-        text=True,
+        encoding="utf-8",
+        env={**os.environ, "MOONDRAIN_DEPTH": str(depth),
+             "MOONDRAIN_THRESHOLD": str(threshold)},
         capture_output=True,
         check=True,
     )
     return json.loads(result.stdout)
 
 
-def drain_assignments(lines):
+def drain_assignments(lines, *, trace=False):
     drain = Drain(
         depth=4, sim_th=0.7, max_children=32, max_clusters=1024,
         parametrize_numeric_tokens=True,
     )
-    return [drain.add_log_message(line)[0].cluster_id for line in lines]
+    result = []
+    for line in lines:
+        cluster, _ = drain.add_log_message(line)
+        result.append({
+            "id": cluster.cluster_id,
+            "template": cluster.get_template(),
+            "count": cluster.size,
+        } if trace else cluster.cluster_id)
+    return result
 
 
 def pairs(n):
@@ -55,7 +70,8 @@ def fetch_csv(dataset):
         try:
             with urlopen(url, timeout=30) as response:
                 text = response.read().decode("utf-8-sig")
-            file.write_text(text, encoding="utf-8")
+            text = text.replace("\r\n", "\n").replace("\r", "\n")
+            file.write_bytes(text.encode("utf-8"))
             return text
         except OSError:
             if attempt == 3:
@@ -64,6 +80,8 @@ def fetch_csv(dataset):
 
 
 def metrics(expected, observed):
+    if not expected or len(expected) != len(observed):
+        raise ValueError("expected equally sized, nonempty assignment sequences")
     groups = Counter(expected)
     clusters = Counter(observed)
     overlap = Counter(zip(expected, observed))
@@ -81,36 +99,71 @@ def metrics(expected, observed):
         "pair_recall": round(recall, 4),
         "pair_f1": round(2 * precision * recall / (precision + recall), 4)
         if precision + recall else 0.0,
+        "false_merge_pairs": predicted_pairs - true_pairs,
+        "false_split_pairs": actual_pairs - true_pairs,
     }
 
 
-def main():
+def normalize_trace(trace):
+    """Compare cluster creation order without requiring identical ID numbering."""
+    ids = {}
+    return [{
+        **entry,
+        "id": ids.setdefault(entry["id"], len(ids) + 1),
+    } for entry in trace]
+
+
+def verify_differential():
     fixtures = [
         "service online now", "service online now", "service offline now",
         "job backup started today", "job backup started tomorrow",
         "job retry pending", "job retry pending",
     ]
-    left, right = moon_assignments(fixtures), drain_assignments(fixtures)
-    assert all((left[i] == left[j]) == (right[i] == right[j])
-               for i in range(len(fixtures)) for j in range(i))
-    print("Shared-configuration synthetic partition: match")
-    scenarios = []
+    scenarios = [("baseline", fixtures)]
     for case in range(100):
         stem = "branch" + chr(65 + case % 26) + chr(65 + case // 26)
-        scenarios.append([
+        scenarios.append((f"generalization-{case}", [
             f"{stem} worker task alpha started",
             f"{stem} worker task alpha started",
             f"{stem} worker task beta started",
             f"{stem} worker warning beta stopped",
             f"{stem} worker task gamma started",
-        ])
-    moon = moon_assignments(scenarios)
-    for case, lines in enumerate(scenarios):
-        left, right = moon[case], drain_assignments(lines)
-        assert all((left[i] == left[j]) == (right[i] == right[j])
-                   for i in range(len(lines)) for j in range(i)), case
-    print("100 shared-configuration synthetic scenarios: match", flush=True)
+        ]))
+    scenarios.extend([
+        ("length-groups", ["worker ready", "worker is ready", "worker ready", "worker is ready"]),
+        ("unicode-prefix", ["北京 服务 ready", "上海 服务 ready", "北京 服务 ready"]),
+        ("whitespace", ["peer  service ready", "peer\tservice\tready", "peer service ready"]),
+        ("independent-prefixes", ["alpha service task ready", "beta service task ready",
+                                  "alpha service task ready", "beta service task ready"]),
+        ("two-step-generalization", ["worker task alpha state ready", "worker task beta state ready",
+                                     "worker task gamma state waiting", "worker task gamma state ready"]),
+    ])
+    moon = moon_assignments([lines for _, lines in scenarios], trace=True)
+    if len(moon) != len(scenarios):
+        raise AssertionError("MoonDrain returned an unexpected number of scenario traces")
+    for (name, lines), entries in zip(scenarios, moon):
+        left = normalize_trace(entries)
+        right = normalize_trace(drain_assignments(lines, trace=True))
+        if len(left) != len(right):
+            raise AssertionError(f"{name}: trace length differs: {len(left)} vs {len(right)}")
+        for index, (actual, expected) in enumerate(zip(left, right)):
+            if actual != expected:
+                raise AssertionError(
+                    f"{name}, step {index + 1}, input={lines[index]!r}: "
+                    f"MoonDrain={actual!r}, Drain3={expected!r}"
+                )
+    print(json.dumps({"shared_trace_scenarios": len(scenarios),
+                      "shared_trace_steps": sum(len(lines) for _, lines in scenarios)}), flush=True)
 
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--synthetic-only", action="store_true",
+                        help="verify shared traces without downloading datasets")
+    options = parser.parse_args()
+    verify_differential()
+    if options.synthetic_only:
+        return
     for dataset in DATASETS:
         csv_text = fetch_csv(dataset)
         rows = [row for row in csv.DictReader(io.StringIO(csv_text)) if row["Content"].strip()]

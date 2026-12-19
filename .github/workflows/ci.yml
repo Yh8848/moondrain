@@ -51,6 +51,12 @@ jobs:
       - run: node --test cmd/cli.test.cjs
       - run: node tools/model-interop.cjs _build/native/release/build/cmd/moondrain/moondrain.exe
       - run: python tools/network-oracle.py | node tools/network-oracle.cjs
+      - name: Compare synthetic traces with Drain3
+        if: runner.os == 'Linux'
+        run: |
+          python -m venv _build/drain3-eval
+          _build/drain3-eval/bin/python -m pip install -r tools/requirements-eval.txt
+          _build/drain3-eval/bin/python tools/evaluate.py --synthetic-only
       - run: moon run cmd/demo --target wasm-gc
       - run: moon test --target wasm-gc --enable-coverage
       - run: moon coverage report -f full_summary -p Yh8848/moondrain
