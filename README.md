@@ -26,7 +26,7 @@ node cmd/moondrain.cjs train --input examples/orders.log --model _build/orders.j
 node cmd/moondrain.cjs match --input examples/next-release.log --model _build/orders.json
 ```
 
-训练得到一个模板 `User <*> completed order <*> in <*> ms`，共出现 3 次。匹配输出两条 JSONL 记录。已知订单日志带有模板 ID 和参数，支付超时日志的 `event` 为 `null`。
+训练得到一个模板 `User <*> completed order <*> in <*> ms`，共出现 3 次。匹配输出两条 JSONL 记录。已知订单日志带有模板 ID 和参数，支付超时日志的 `event` 为 `null`，`message` 保留原文。
 
 | 命令 | 用途 |
 | --- | --- |
@@ -43,6 +43,10 @@ node cmd/moondrain.cjs match --input examples/next-release.log --model _build/or
 训练、匹配和分析使用 `--input FILE` 指定文件。省略或使用 `--input -` 时读取标准输入。训练和分析接受 `--threshold`、`--depth`、`--max-children` 和 `--capacity`。恢复训练使用模型中的参数。未知事件是正常输出，I/O、配置或模型错误返回非零退出码。训练成功后才替换目标模型文件。
 
 训练、分析、检查和导出可用 `--format json|csv|table` 选择模板统计格式。JSON 为默认值，表格使用 Tab 分列，CSV 始终带表头。
+
+CLI 读写的模型文件上限为 64 MiB，包含 UTF-8 JSON 和末尾换行。续训超限时命令失败，旧模型仍可读取。可用较小的 `--capacity` 从原始日志重新训练。
+
+`train`、`analyze` 和 `match` 遇到超限输入、分隔后为空的内容或无效 UTF-8 时，向标准错误输出行号和原因并退出，退出码为 1。流式匹配已经输出的记录仍然有效。可用 `explain` 逐行查看 `input_limit` 和 `blank`。空白行会跳过，行号按输入文件计数。
 
 ## 在 MoonBit 中使用
 

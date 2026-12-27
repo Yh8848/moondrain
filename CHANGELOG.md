@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- CLI 保存前检查 64 MiB 上限，续训输出过大时保留旧模型。
+- 增加 Engine::match_checked，区分未知日志和输入限制。两个 CLI 在输入超限或 UTF-8 损坏时报告行号。
+
 - Native CLI 的 `match` 对未知日志输出 `message` 原文，与 JS CLI 一致。
 
 ## 0.9.0

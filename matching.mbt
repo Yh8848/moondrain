@@ -17,9 +17,21 @@ fn strict_score(template : Array[Token], input : Array[Token]) -> Int32 {
 ///|
 /// Return the most specific matching template without changing training state.
 pub fn Engine::match_line(self : Engine, line : String) -> Event? {
-  guard self.words(line) is Some(words) else { return None }
+  self.match_checked(line).unwrap_or(None)
+}
+
+///|
+/// Distinguish rejected inputs from valid misses without changing the model.
+pub fn Engine::match_checked(
+  self : Engine,
+  line : String,
+) -> Result[Event?, String] {
+  guard self.words(line) is Some(words) else { return Err("input_limit") }
+  if words.is_empty() {
+    return Err("blank")
+  }
   let input = self.masked(words)
-  self.find_match(input).map(fn(cluster) { cluster.event(words) })
+  Ok(self.find_match(input).map(fn(cluster) { cluster.event(words) }))
 }
 
 ///|

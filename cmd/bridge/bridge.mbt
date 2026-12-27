@@ -43,9 +43,10 @@ pub fn learn(engine : @moondrain.Engine, line : String) -> String {
 ///|
 #export_name("match_line")
 pub fn match_line(engine : @moondrain.Engine, line : String) -> String {
-  match engine.match_line(line) {
-    Some(event) => @json.ToJson::to_json(event).stringify()
-    None => ""
+  match engine.match_checked(line) {
+    Ok(Some(event)) => @json.ToJson::to_json(event).stringify()
+    Ok(None) => ""
+    Err(reason) => reason
   }
 }
 

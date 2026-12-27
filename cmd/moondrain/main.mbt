@@ -21,10 +21,15 @@ async fn output(value : Json) -> Unit {
 }
 
 ///|
-async fn load_model(path : String) -> @drain.Engine {
+async fn check_model_size(path : String) -> Unit {
   if @fs.file_size(path) > 67108864L {
     raise Usage("model exceeds 64 MiB")
   }
+}
+
+///|
+async fn load_model(path : String) -> @drain.Engine {
+  check_model_size(path)
   @drain.Engine::restore(
     @json.parse(@fs.read_text(path), reject_duplicate_keys=true),
   )
@@ -160,30 +165,42 @@ async fn run(args : Array[String]) -> Unit {
     let mut line_number = 0
     defer (if file is Some(file) { file.close() })
     while true {
-      let line = match file {
-        Some(file) => file.text.read_line()
-        None => @stdio.stdin.text.read_line()
+      let line = try {
+        match file {
+          Some(file) => file.text.read_line()
+          None => @stdio.stdin.text.read_line()
+        }
+      } catch {
+        @io.MalformedText =>
+          raise Usage("line \{line_number + 1}: invalid UTF-8")
+        error => raise error
       }
       guard line is Some(line) else { break }
       line_number += 1
-      if @drain.tokenize(line).is_empty() {
+      if line.trim(chars=" \t\r\n").is_empty() {
         continue
       }
       if command == "match" {
-        match engine.match_line(line) {
-          Some(event) =>
+        match engine.match_checked(line) {
+          Err(reason) => raise Usage("line \{line_number}: \{reason}")
+          Ok(Some(event)) =>
             output({
               "line": line_number,
               "event": @json.ToJson::to_json(event),
             })
-          None =>
+          Ok(None) =>
             output({ "line": line_number, "event": @json.null, "message": line })
         }
       } else if command == "explain" {
         output(@json.ToJson::to_json(engine.explain_detailed(line)))
       } else {
         guard engine.observe(line) else {
-          raise Usage("engine counters exhausted")
+          let reason = match engine.explain_detailed(line).reason {
+            "input_limit" => "input_limit"
+            "blank" => "blank"
+            _ => "engine counters exhausted"
+          }
+          raise Usage("line \{line_number}: \{reason}")
         }
       }
     }
@@ -198,6 +215,7 @@ async fn run(args : Array[String]) -> Unit {
       sync=Full,
     )
     errdefer @fs.remove(temporary, allow_missing=true)
+    check_model_size(temporary)
     @fs.rename(temporary, model, replace=true)
   }
   if command == "validate" {
@@ -211,7 +229,14 @@ async fn run(args : Array[String]) -> Unit {
 async fn main {
   run(@env.args()[1:].to_owned()) catch {
     error => {
-      @stdio.stderr.text.write("moondrain: " + error.to_string() + "\n")
+      let detail = match error {
+        Usage(message) => message
+        @drain.InvalidModel(message) => "invalid model: " + message
+        @drain.UnsupportedVersion(version) =>
+          "unsupported model version \{version}"
+        _ => error.to_string()
+      }
+      @stdio.stderr.text.write("moondrain: " + detail + "\n")
       @env.exit(1)
     }
   }

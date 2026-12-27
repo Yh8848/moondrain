@@ -10,6 +10,7 @@
 | Engine::contains | 只读判断是否匹配，省去参数结果构造 |
 | Engine::update | 返回 created、updated 或 matched 事件，以及前一模板和被淘汰的 ID |
 | Engine::match_line | 严格只读匹配，未命中返回 None |
+| Engine::match_checked | 命中返回 Ok(Some(event))，有效未命中返回 Ok(None)，超限或分词为空分别返回 Err("input_limit") 和 Err("blank") |
 | Engine::explain | 输出 token、候选、训练分数、严格约束数和实际匹配结果 |
 | Engine::explain_detailed | 额外返回路由结果、实际前缀深度及每个被拒候选的首个 token 冲突 |
 | Engine::summaries | 按频次降序、ID 升序返回模板 |

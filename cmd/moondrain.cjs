@@ -59,7 +59,12 @@ async function emit(text) {
   if (!process.stdout.write(text + '\n')) await once(process.stdout, 'drain');
 }
 
+function checkModelSize(bytes) {
+  if (bytes > 64 * 1024 * 1024) throw new Error('model exceeds 64 MiB');
+}
+
 async function saveModel(path, json) {
+  checkModelSize(Buffer.byteLength(json, 'utf8') + 1);
   const destination = resolve(path);
   const temporary = await mkdtemp(join(dirname(destination), '.moondrain-'));
   try {
@@ -72,7 +77,7 @@ async function saveModel(path, json) {
 }
 
 async function loadModel(bridge, path) {
-  if ((await stat(path)).size > 64 * 1024 * 1024) throw new Error('model exceeds 64 MiB');
+  checkModelSize((await stat(path)).size);
   const engine = bridge.restore(await readFile(path, 'utf8'));
   if (engine == null) throw new Error(`invalid or unsupported model: ${path}`);
   return engine;
@@ -130,21 +135,37 @@ async function run(args) {
   if (command === 'stats') { await emit(bridge.stats(engine)); return; }
   if (!['inspect', 'export', 'validate'].includes(command)) {
     const input = values.input && values.input !== '-' ?
-      createReadStream(values.input, { encoding: 'utf8' }) : process.stdin;
+      createReadStream(values.input) : process.stdin;
+    // Preserve bytes through readline so malformed UTF-8 can be attributed to a line.
+    input.setEncoding('latin1');
+    const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
     const lines = createInterface({ input, crlfDelay: Infinity });
     try {
       let lineNumber = 0;
-      for await (const line of lines) {
+      for await (const raw of lines) {
         lineNumber += 1;
+        let line;
+        try {
+          line = decoder.decode(Buffer.from(raw, 'latin1'));
+        } catch {
+          throw new Error(`line ${lineNumber}: invalid UTF-8`);
+        }
         if (/^[ \t\r\n]*$/.test(line)) continue;
         if (command === 'explain') {
           await emit(bridge.explain(engine, line));
         } else if (command === 'match') {
           const event = bridge.match_line(engine, line);
+          if (event === 'input_limit' || event === 'blank') {
+            throw new Error(`line ${lineNumber}: ${event}`);
+          }
           await emit(event ? `{"line":${lineNumber},"event":${event}}` :
             JSON.stringify({ line: lineNumber, event: null, message: line }));
         } else {
-          if (!bridge.observe(engine, line)) throw new Error(`input rejected at line ${lineNumber}: resource limit or exhausted counters`);
+          if (!bridge.observe(engine, line)) {
+            const { reason } = JSON.parse(bridge.explain(engine, line));
+            const issue = ['input_limit', 'blank'].includes(reason) ? reason : 'engine counters exhausted';
+            throw new Error(`line ${lineNumber}: ${issue}`);
+          }
         }
       }
     } finally {

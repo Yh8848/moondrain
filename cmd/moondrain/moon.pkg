@@ -1,6 +1,7 @@
 import {
   "Yh8848/moondrain" @drain,
   "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/io",
   "moonbitlang/core/async/stdio",
   "moonbitlang/core/env",
   "moonbitlang/core/json",

@@ -44,6 +44,7 @@ pub fn Engine::explain(Self, String) -> Explanation
 pub fn Engine::explain_detailed(Self, String) -> MatchTrace
 pub fn Engine::learn(Self, String) -> ClusterInfo?
 pub fn Engine::learn_event(Self, String) -> Event?
+pub fn Engine::match_checked(Self, String) -> Result[Event?, String]
 pub fn Engine::match_line(Self, String) -> Event?
 pub fn Engine::new(threshold? : Double, depth? : Int32, max_children? : Int32, capacity? : Int32, settings? : Settings, mask_profile? : Int32) -> Self?
 pub fn Engine::observe(Self, String) -> Bool
