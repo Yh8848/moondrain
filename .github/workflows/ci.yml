@@ -51,6 +51,7 @@ jobs:
       - run: node --test cmd/cli.test.cjs
       - run: node tools/model-interop.cjs _build/native/release/build/cmd/moondrain/moondrain.exe
       - run: node tools/recovery.cjs _build/native/release/build/cmd/moondrain/moondrain.exe
+      - run: node tools/workflows.cjs _build/native/release/build/cmd/moondrain/moondrain.exe
       - run: node tools/release-check.cjs _build/native/release/build/cmd/moondrain/moondrain.exe
       - name: Check bounded high-cardinality training
         if: runner.os == 'Linux'

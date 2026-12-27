@@ -9,22 +9,27 @@ const { createInterface } = require('node:readline');
 const { parseArgs } = require('node:util');
 
 const help = `Usage:
-  moondrain train --model FILE [--resume] [--input FILE] [engine options]
-  moondrain match --model FILE [--input FILE]
+  moondrain train --model FILE [--input FILE] [--resume | engine options]
   moondrain analyze [--input FILE] [--top N] [engine options]
-  moondrain inspect --model FILE [--top N]
-  moondrain explain --model FILE [--input FILE]
-  moondrain export --model FILE [--top N]
-  moondrain validate --model FILE
-  moondrain stats --model FILE
+  moondrain match|explain --model FILE [--input FILE]
+  moondrain inspect|export --model FILE [--top N]
+  moondrain validate|stats --model FILE
   moondrain diff --model OLD --other NEW
 
-Input defaults to stdin. Match emits one JSON object per nonblank line.
-Other commands emit a JSON array of templates sorted by frequency.
-Engine options: --threshold (0.7), --depth (2), --max-children (32),
-                --capacity (1024).
-Use --config FILE for serializable preprocessing settings. --mask-profile 2 enables network addresses.
-Template commands accept --format json|csv|table (default: json).
+Input defaults to stdin. Use --input - for a pipe.
+Match and explain emit JSONL. For unknown lines match returns event=null
+and message holds the original line. Explain reports the matching reason.
+Train, analyze, inspect and export accept --format json|csv|table.
+Stats, validate and diff each emit a JSON object.
+
+Engine options for new models and analyze:
+  --threshold N     similarity in (0, 1] (default 0.7)
+  --depth N         prefix depth 0-16 (default 2)
+  --max-children N  branch limit (default 32)
+  --capacity N      active template limit (default 1024)
+  --mask-profile N  0 legacy, 1 default, 2 network endpoints
+  --config FILE     preprocessing JSON
+Resume uses the settings stored in the model. Use --top N with N >= 1.
 `;
 
 const options = Object.fromEntries([
@@ -118,8 +123,10 @@ async function run(args) {
     engine = await loadModel(bridge, values.model);
   } else {
     const create = values.config ? bridge.configure_profile : bridge.create_profile;
+    const threshold = Number(values.threshold ?? 0.7);
+    if (!(threshold > 0 && threshold <= 1)) throw new Error('--threshold must be in (0, 1]');
     engine = create(
-      Number(values.threshold ?? 0.7),
+      threshold,
       integer(values.depth, 'depth', 0, 2),
       integer(values['max-children'], 'max-children', 1, 32),
       integer(values.capacity, 'capacity', 1, 1024),

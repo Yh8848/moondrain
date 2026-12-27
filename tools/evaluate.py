@@ -12,7 +12,6 @@ from collections import Counter
 from pathlib import Path
 from urllib.request import urlopen
 
-from drain3.drain import Drain
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,6 +39,8 @@ def moon_assignments(lines, *, trace=False, depth=2, threshold=0.7):
 
 
 def drain_assignments(lines, *, trace=False):
+    from drain3.drain import Drain
+
     drain = Drain(
         depth=4, sim_th=0.7, max_children=32, max_clusters=1024,
         parametrize_numeric_tokens=True,

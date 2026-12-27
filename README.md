@@ -10,6 +10,8 @@ MoonDrain learns templates from single-line logs as they arrive. The MoonBit lib
 
 ## 快速开始
 
+[三个可运行案例](docs/workflows.md)演示按状态码统计故障、检查升级后的新日志和提取历史订单参数。[调参实测](docs/evaluation.md#按日志来源选择配置)说明降低阈值的收益与误合并风险。
+
 从 GitHub Release 下载对应系统的原生 CLI，或安装 MoonBit 工具链和平台 C 编译器后从源码运行。Windows 原生构建使用 MSVC。以下命令在仓库根目录执行：
 
 ```sh

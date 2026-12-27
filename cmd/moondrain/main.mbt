@@ -10,7 +10,10 @@ fn int_option(
   fallback : Int32,
 ) -> Int32 raise {
   match options.get(key) {
-    Some(text) => @json.from_json(@json.parse(text))
+    Some(text) =>
+      @json.from_json(@json.parse(text)) catch {
+        _ => raise Usage("invalid --" + key + ": " + text)
+      }
     None => fallback
   }
 }
@@ -38,10 +41,31 @@ async fn load_model(path : String) -> @drain.Engine {
 ///|
 async fn run(args : Array[String]) -> Unit {
   if args.is_empty() || args[0] == "--help" {
-    @stdio.stdout.text.write(
-      "MoonDrain native\nCommands: train, match, analyze, inspect, explain, validate, export, stats, diff\n" +
-      "Options: --input FILE --model FILE --other FILE --resume --config FILE --mask-profile 0|1|2 --threshold N --depth N --capacity N --max-children N --top N --format json|csv|table\n",
-    )
+    let help =
+      #|Usage:
+      #|  moondrain train --model FILE [--input FILE] [--resume | engine options]
+      #|  moondrain analyze [--input FILE] [--top N] [engine options]
+      #|  moondrain match|explain --model FILE [--input FILE]
+      #|  moondrain inspect|export --model FILE [--top N]
+      #|  moondrain validate|stats --model FILE
+      #|  moondrain diff --model OLD --other NEW
+      #|
+      #|Input defaults to stdin. Use --input - for a pipe.
+      #|Match and explain emit JSONL. For unknown lines match returns event=null
+      #|and message holds the original line. Explain reports the matching reason.
+      #|Train, analyze, inspect and export accept --format json|csv|table.
+      #|Stats, validate and diff each emit a JSON object.
+      #|
+      #|Engine options for new models and analyze:
+      #|  --threshold N     similarity in (0, 1] (default 0.7)
+      #|  --depth N         prefix depth 0-16 (default 2)
+      #|  --max-children N  branch limit (default 32)
+      #|  --capacity N      active template limit (default 1024)
+      #|  --mask-profile N  0 legacy, 1 default, 2 network endpoints
+      #|  --config FILE     preprocessing JSON
+      #|Resume uses the settings stored in the model. Use --top N with N >= 1.
+      #|
+    @stdio.stdout.text.write(help)
     return
   }
   if args[0] == "--version" {
@@ -91,6 +115,10 @@ async fn run(args : Array[String]) -> Unit {
   if command != "analyze" && model == "" {
     raise Usage("--model is required")
   }
+  let top = int_option(options, "top", 2147483647)
+  if top < 1 {
+    raise Usage("--top must be positive")
+  }
   let engine = if command == "diff" ||
     command == "stats" ||
     command == "match" ||
@@ -112,8 +140,14 @@ async fn run(args : Array[String]) -> Unit {
     load_model(model)
   } else {
     let threshold = match options.get("threshold") {
-      Some(value) => @json.from_json(@json.parse(value))
+      Some(value) =>
+        @json.from_json(@json.parse(value)) catch {
+          _ => raise Usage("invalid --threshold: " + value)
+        }
       None => 0.7
+    }
+    if !(threshold > 0.0 && threshold <= 1.0) {
+      raise Usage("--threshold must be in (0, 1]")
     }
     guard @drain.Engine::new(
         threshold~,
@@ -130,11 +164,12 @@ async fn run(args : Array[String]) -> Unit {
         },
       )
       is Some(engine) else {
-      raise Usage("invalid engine configuration")
+      raise Usage(
+        "invalid engine configuration (threshold: (0, 1], depth: 0-16, mask-profile: 0-2, capacity and max-children must be positive)",
+      )
     }
     engine
   }
-  let top = int_option(options, "top", 2147483647)
   let format = options.get("format").unwrap_or("json")
   if !["json", "csv", "table"].contains(format) {
     raise Usage("invalid --format")
@@ -150,9 +185,6 @@ async fn run(args : Array[String]) -> Unit {
   if command == "stats" {
     output(@json.ToJson::to_json(engine.stats()))
     return
-  }
-  if top < 1 {
-    raise Usage("--top must be positive")
   }
   if command == "train" ||
     command == "analyze" ||

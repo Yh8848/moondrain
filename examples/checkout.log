@@ -1,0 +1,6 @@
+checkout request REQ-101 200 took 45 ms
+checkout request REQ-102 503 took 380 ms
+checkout request REQ-103 200 took 49 ms
+checkout request REQ-104 503 took 403 ms
+checkout request REQ-105 503 took 417 ms
+checkout request REQ-106 504 took 800 ms
