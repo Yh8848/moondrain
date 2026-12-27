@@ -24,7 +24,15 @@ CI 的模型互通测试让 Native 和 JS CLI 各自训练模型，再交换读�
 
 ```sh
 node tools/model-interop.cjs _build/native/release/build/cmd/moondrain/moondrain.exe
+node tools/recovery.cjs _build/native/release/build/cmd/moondrain/moondrain.exe
+node --expose-gc tools/retention.cjs
 ```
+
+recovery.cjs 向两个 CLI 分别提交截断文件、非法 UTF-8、重复键、未知版本、模板缺失和时钟异常的模型。每次校验和续训均应失败，模型文件字节保持一致。脚本随后还原备份并检查续训计数。
+
+固定种子 0x19ab2026 产生 2,048 条含中文、网络地址和不同空白符的日志。分别训练前半段，交换模型续训后与连续训练的快照对照。再逐条比较末尾 256 条日志的匹配和解释结果。修改随机输入时保留种子以便重现差异。
+
+CLI 测试直接提取 README 快速开始中的两条 Node.js 命令，在临时目录保存模型。三个系统上的原生构建使用 release-check.cjs 核对同一批示例的模板、参数、未知消息和续训结果。
 
 ## 覆盖率
 

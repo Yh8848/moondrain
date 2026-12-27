@@ -50,6 +50,11 @@ jobs:
       - run: moon build cmd/bridge --target js --release
       - run: node --test cmd/cli.test.cjs
       - run: node tools/model-interop.cjs _build/native/release/build/cmd/moondrain/moondrain.exe
+      - run: node tools/recovery.cjs _build/native/release/build/cmd/moondrain/moondrain.exe
+      - run: node tools/release-check.cjs _build/native/release/build/cmd/moondrain/moondrain.exe
+      - name: Check bounded high-cardinality training
+        if: runner.os == 'Linux'
+        run: node --expose-gc tools/retention.cjs
       - run: python tools/network-oracle.py | node tools/network-oracle.cjs
       - name: Compare synthetic traces with Drain3
         if: runner.os == 'Linux'

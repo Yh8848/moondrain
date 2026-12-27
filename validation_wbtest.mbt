@@ -17,6 +17,16 @@ test "model validator rejects invalid metadata settings and routes" {
   for
     model in [
       { ..original, next_id: 0, },
+      { ..original, clusters: [], },
+      { ..original, clock: 2L, },
+      { ..original, clock: 2L, clusters: [{ ..cluster, touched: 2L, }], },
+      {
+        ..original,
+        capacity: 1,
+        next_id: 3,
+        clock: 2L,
+        clusters: [{ ..cluster, id: 2, count: 2, touched: 2L, }],
+      },
       { ..original, clock: -1L, },
       { ..original, threshold: 0.0, },
       { ..original, clusters: [cluster, cluster], },

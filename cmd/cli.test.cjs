@@ -7,6 +7,35 @@ const { mkdtempSync, readFileSync, rmSync, writeFileSync, truncateSync } = requi
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 
+test('README quickstart learns the orders and identifies the new release', () => {
+  const root = join(__dirname, '..');
+  const directory = mkdtempSync(join(tmpdir(), 'moondrain-readme-'));
+  try {
+    const readme = readFileSync(join(root, 'README.md'), 'utf8');
+    const commands = readme.split(/\r?\n/).filter(line =>
+      /^node cmd\/moondrain\.cjs (train|match) /.test(line));
+    assert.equal(commands.length, 2);
+    const [report, events] = commands.map(command => {
+      const args = command.split(' ').slice(2);
+      const index = args.indexOf('--model');
+      assert.equal(args[index + 1], '_build/orders.json');
+      args[index + 1] = join(directory, 'orders.json');
+      const result = spawnSync(process.execPath, ['cmd/moondrain.cjs', ...args], {
+        cwd: root, encoding: 'utf8', timeout: 10000,
+      });
+      assert.equal(result.status, 0, result.stderr);
+      return result.stdout.trim().split(/\r?\n/).map(JSON.parse);
+    });
+    assert.deepEqual(report, [[{ id: 1, template: 'User <*> completed order <*> in <*> ms', count: 3 }]]);
+    assert.equal(events.length, 2);
+    assert.deepEqual(events[0].event.cluster, report[0][0]);
+    assert.equal(events[1].event, null);
+    assert.equal(events[1].message, 'Payment gateway timeout after 3000 ms');
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('train, resume, inspect, and match through the CLI', () => {
   const directory = mkdtempSync(join(tmpdir(), 'moondrain-test-'));
   const model = join(directory, '模型 file.json');

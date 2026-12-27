@@ -6,7 +6,8 @@ const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
 
 const binary = resolve(process.argv[2]);
-const tag = process.argv[3];
+const tag = process.argv[3] ?? 'v' + readFileSync(join(__dirname, '../moon.mod'), 'utf8')
+  .match(/^version\s*=\s*"([^"]+)"/m)[1];
 assert.match(tag, /^v\d+\.\d+\.\d+$/);
 const orders = join(__dirname, '../examples/orders.log');
 const incoming = join(__dirname, '../examples/next-release.log');
@@ -28,6 +29,7 @@ try {
   assert.deepEqual(records[0].event.cluster, cluster);
   assert.deepEqual(records[0].event.parameters.map(p => p.value), ['5120', '9910', '131']);
   assert.equal(records[1].event, null);
+  assert.equal(records[1].message, readFileSync(incoming, 'utf8').trimEnd().split('\n')[1]);
   assert.deepEqual(read('explain').map(t => t.selected?.cluster.id ?? null), [1, null]);
   assert.deepEqual(JSON.parse(run(['inspect', '--model', model])), [cluster]);
   assert.deepEqual(readFileSync(model), before);

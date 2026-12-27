@@ -87,10 +87,12 @@ pub fn Engine::restore(value : Json) -> Engine raise {
     is Some(engine) else {
     raise InvalidModel("invalid engine settings")
   }
+  // IDs start at one. Each creation beyond capacity evicts exactly one
+  // cluster, so even a syntactically complete file can be missing entries.
   if model.next_id < 1 ||
     model.clock < 0L ||
     (model.next_id - 1).to_int64() > model.clock ||
-    model.clusters.length() > model.capacity {
+    model.clusters.length() != (model.next_id - 1).min(model.capacity) {
     raise InvalidModel("invalid counters or capacity")
   }
   let timestamps = Map([])
@@ -102,7 +104,7 @@ pub fn Engine::restore(value : Json) -> Engine raise {
       cluster.id >= model.next_id ||
       engine.clusters.contains(cluster.id) ||
       cluster.count < 1 ||
-      cluster.touched < cluster.count.to_int64() ||
+      cluster.touched < cluster.id.to_int64() + cluster.count.to_int64() - 1L ||
       cluster.touched > model.clock ||
       cluster.path.length() != engine.route_depth(length) ||
       timestamps.contains(cluster.touched) {
@@ -156,6 +158,15 @@ pub fn Engine::restore(value : Json) -> Engine raise {
     }
     node.clusters[cluster.id] = cluster
     engine.clusters[cluster.id] = cluster
+  }
+  // The last observed cluster is still active. Each evicted cluster
+  // accounts for at least one observation absent from the active counts.
+  let evicted = model.next_id - 1 - model.clusters.length()
+  if (model.clock > 0L && !timestamps.contains(model.clock)) ||
+    (model.next_id > 1 && !engine.clusters.contains(model.next_id - 1)) ||
+    model.clock - total_count < evicted.to_int64() ||
+    (evicted == 0 && total_count != model.clock) {
+    raise InvalidModel("inconsistent training history")
   }
   engine.clock = model.clock
   engine.next_id = model.next_id

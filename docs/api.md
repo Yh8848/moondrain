@@ -43,7 +43,7 @@ CLI 用 --config examples/preprocessing.json 加载同一 Settings。配置按�
 
 当前模型格式为版本 3，包含 mask_profile。版本 2 在版本 1 的基础上增加 settings。加载版本 1 时恢复早期数字、IP 和 UUID 掩码，mask_profile 为 0。加载版本 2 时恢复 v0.2/v0.3 的内置掩码，mask_profile 为 1。新引擎默认使用 1，启用新增网络地址识别时指定 2。保存后写入版本 3 并记录实际 mask_profile。无法识别的版本、重复 ID、非法计数、路径与模板不一致或超分支限制的模型会返回错误。核心 restore 接受 JSON 值，文本解析与重复键检查由调用方负责。
 
-两个 CLI 在读取模型前检查文件大小，上限为 64 MiB。该检查适用于本地单写入者文件，不提供并发修改下的事务隔离。
+两个 CLI 读写模型的上限为 64 MiB。恢复时核对活跃模板数、创建 ID、最新训练时间和计数。发生淘汰后，每个已淘汰模板至少占用一次历史训练记录。校验失败时可从备份复制到新文件，先执行 `validate`，再用 `train --resume` 续训。请为每个模型指定一个写入者。
 
 Int64 训练时钟及 processed 在 JSON 中使用十进制字符串，以保持跨后端精度。模板 ID 和单模板 count 为 Int32。TrainingChange 的 evicted_id=0 表示该次未淘汰模板，previous_template 为空表示首次创建。
 

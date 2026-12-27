@@ -78,7 +78,10 @@ async function saveModel(path, json) {
 
 async function loadModel(bridge, path) {
   checkModelSize((await stat(path)).size);
-  const engine = bridge.restore(await readFile(path, 'utf8'));
+  const bytes = await readFile(path);
+  checkModelSize(bytes.length);
+  const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+  const engine = bridge.restore(text);
   if (engine == null) throw new Error(`invalid or unsupported model: ${path}`);
   return engine;
 }
