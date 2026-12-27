@@ -10,10 +10,15 @@ fn int_option(
   fallback : Int32,
 ) -> Int32 raise {
   match options.get(key) {
-    Some(text) =>
+    Some(text) => {
+      if (text.length() > 1 && text.has_prefix("0")) ||
+        !text.iter().all(fn(ch) { ch >= '0' && ch <= '9' }) {
+        raise Usage("invalid --" + key + ": " + text)
+      }
       @json.from_json(@json.parse(text)) catch {
         _ => raise Usage("invalid --" + key + ": " + text)
       }
+    }
     None => fallback
   }
 }
@@ -25,7 +30,10 @@ async fn output(value : Json) -> Unit {
 
 ///|
 async fn check_model_size(path : String) -> Unit {
-  if @fs.file_size(path) > 67108864L {
+  let size = @fs.file_size(path) catch {
+    _ => raise Usage("cannot read model file: " + path)
+  }
+  if size > 67108864L {
     raise Usage("model exceeds 64 MiB")
   }
 }
@@ -33,14 +41,87 @@ async fn check_model_size(path : String) -> Unit {
 ///|
 async fn load_model(path : String) -> @drain.Engine {
   check_model_size(path)
-  @drain.Engine::restore(
-    @json.parse(@fs.read_text(path), reject_duplicate_keys=true),
-  )
+  let text = @fs.read_text(path) catch {
+    _ => raise Usage("cannot read model file: " + path)
+  }
+  @drain.Engine::restore(@json.parse(text, reject_duplicate_keys=true)) catch {
+    _ => raise Usage("invalid or unsupported model: " + path)
+  }
+}
+
+///|
+// Split before decoding so CR-only lines and invalid UTF-8 have the same
+// physical line numbers across files, pipes and chunk boundaries.
+async fn read_logs(
+  reader : &@io.BinaryReader,
+  command : String,
+  engine : @drain.Engine,
+) -> Unit {
+  let pending = @buffer.Buffer()
+  let mut line_number = 0
+  let mut after_cr = false
+  while reader.read() is Some(chunk) {
+    let mut start = 0
+    for i, byte in chunk {
+      let skip_lf = after_cr && byte == b'\n'
+      after_cr = byte == b'\r'
+      if after_cr || byte == b'\n' {
+        if !skip_lf {
+          pending.write_bytesview(chunk[start:i])
+          line_number += 1
+          process_line(engine, command, pending.to_bytes(), line_number)
+          pending.reset()
+        }
+        start = i + 1
+      }
+    }
+    pending.write_bytesview(chunk[start:])
+  }
+  if !pending.is_empty() {
+    process_line(engine, command, pending.to_bytes(), line_number + 1)
+  }
+}
+
+///|
+async fn process_line(
+  engine : @drain.Engine,
+  command : String,
+  bytes : Bytes,
+  line_number : Int32,
+) -> Unit {
+  let line = @utf8.decode(bytes, ignore_bom=line_number == 1) catch {
+    _ => raise Usage("line \{line_number}: invalid UTF-8")
+  }
+  if line.trim(chars=" \t\r\n").is_empty() {
+    return
+  }
+  if command == "match" {
+    match engine.match_checked(line) {
+      Err(reason) => raise Usage("line \{line_number}: \{reason}")
+      Ok(Some(event)) =>
+        output({ "line": line_number, "event": @json.ToJson::to_json(event) })
+      Ok(None) =>
+        output({ "line": line_number, "event": @json.null, "message": line })
+    }
+  } else if command == "explain" {
+    output(@json.ToJson::to_json(engine.explain_detailed(line)))
+  } else {
+    guard engine.observe(line) else {
+      let reason = match engine.explain_detailed(line).reason {
+        "input_limit" => "input_limit"
+        "blank" => "blank"
+        _ => "engine counters exhausted"
+      }
+      raise Usage("line \{line_number}: \{reason}")
+    }
+  }
 }
 
 ///|
 async fn run(args : Array[String]) -> Unit {
-  if args.is_empty() || args[0] == "--help" {
+  if args.is_empty() ||
+    args[0] == "--help" ||
+    (args.length() == 2 && args[1] == "--help") {
     let help =
       #|Usage:
       #|  moondrain train --model FILE [--input FILE] [--resume | engine options]
@@ -50,6 +131,7 @@ async fn run(args : Array[String]) -> Unit {
       #|  moondrain validate|stats --model FILE
       #|  moondrain diff --model OLD --other NEW
       #|
+      #|Use --option VALUE once per option. Log input accepts LF, CRLF, CR and a leading UTF-8 BOM.
       #|Input defaults to stdin. Use --input - for a pipe.
       #|Match and explain emit JSONL. For unknown lines match returns event=null
       #|and message holds the original line. Explain reports the matching reason.
@@ -59,7 +141,7 @@ async fn run(args : Array[String]) -> Unit {
       #|Engine options for new models and analyze:
       #|  --threshold N     similarity in (0, 1] (default 0.7)
       #|  --depth N         prefix depth 0-16 (default 2)
-      #|  --max-children N  branch limit (default 32)
+      #|  --max-children N  branch limit including one wildcard slot (default 32)
       #|  --capacity N      active template limit (default 1024)
       #|  --mask-profile N  0 legacy, 1 default, 2 network endpoints
       #|  --config FILE     preprocessing JSON
@@ -68,7 +150,7 @@ async fn run(args : Array[String]) -> Unit {
     @stdio.stdout.text.write(help)
     return
   }
-  if args[0] == "--version" {
+  if args.length() == 1 && args[0] == "--version" {
     @stdio.stdout.text.write("moondrain 0.9.0\n")
     return
   }
@@ -104,7 +186,9 @@ async fn run(args : Array[String]) -> Unit {
       options[key] = "true"
       index += 1
     } else {
-      if index + 1 >= args.length() {
+      if index + 1 >= args.length() ||
+        args[index + 1].is_empty() ||
+        args[index + 1].has_prefix("--") {
         raise Usage("missing value: " + flag)
       }
       options[key] = args[index + 1]
@@ -118,6 +202,13 @@ async fn run(args : Array[String]) -> Unit {
   let top = int_option(options, "top", 2147483647)
   if top < 1 {
     raise Usage("--top must be positive")
+  }
+  if command == "diff" && !options.contains("other") {
+    raise Usage("--other is required")
+  }
+  let format = options.get("format").unwrap_or("json")
+  if !["json", "csv", "table"].contains(format) {
+    raise Usage("invalid --format")
   }
   let engine = if command == "diff" ||
     command == "stats" ||
@@ -140,10 +231,14 @@ async fn run(args : Array[String]) -> Unit {
     load_model(model)
   } else {
     let threshold = match options.get("threshold") {
-      Some(value) =>
+      Some(value) => {
+        if value.trim() != value {
+          raise Usage("invalid --threshold: " + value)
+        }
         @json.from_json(@json.parse(value)) catch {
           _ => raise Usage("invalid --threshold: " + value)
         }
+      }
       None => 0.7
     }
     if !(threshold > 0.0 && threshold <= 1.0) {
@@ -159,26 +254,24 @@ async fn run(args : Array[String]) -> Unit {
           Some(path) =>
             @json.from_json(
               @json.parse(@fs.read_text(path), reject_duplicate_keys=true),
-            )
+            ) catch {
+              _ => raise Usage("invalid or unreadable --config: " + path)
+            }
           None => @drain.Settings::default()
         },
       )
       is Some(engine) else {
+      if options.get("config") is Some(path) {
+        raise Usage("invalid or unreadable --config: " + path)
+      }
       raise Usage(
         "invalid engine configuration (threshold: (0, 1], depth: 0-16, mask-profile: 0-2, capacity and max-children must be positive)",
       )
     }
     engine
   }
-  let format = options.get("format").unwrap_or("json")
-  if !["json", "csv", "table"].contains(format) {
-    raise Usage("invalid --format")
-  }
   if command == "diff" {
-    guard options.get("other") is Some(path) else {
-      raise Usage("--other is required")
-    }
-    let other = load_model(path)
+    let other = load_model(options["other"])
     output(@json.ToJson::to_json(engine.diff(other)))
     return
   }
@@ -191,50 +284,16 @@ async fn run(args : Array[String]) -> Unit {
     command == "match" ||
     command == "explain" {
     let file = match options.get("input") {
-      Some(path) if path != "-" => Some(@fs.open(path, mode=ReadOnly))
+      Some(path) if path != "-" =>
+        Some(@fs.open(path, mode=ReadOnly)) catch {
+          _ => raise Usage("cannot read --input: " + path)
+        }
       _ => None
     }
-    let mut line_number = 0
     defer (if file is Some(file) { file.close() })
-    while true {
-      let line = try {
-        match file {
-          Some(file) => file.text.read_line()
-          None => @stdio.stdin.text.read_line()
-        }
-      } catch {
-        @io.MalformedText =>
-          raise Usage("line \{line_number + 1}: invalid UTF-8")
-        error => raise error
-      }
-      guard line is Some(line) else { break }
-      line_number += 1
-      if line.trim(chars=" \t\r\n").is_empty() {
-        continue
-      }
-      if command == "match" {
-        match engine.match_checked(line) {
-          Err(reason) => raise Usage("line \{line_number}: \{reason}")
-          Ok(Some(event)) =>
-            output({
-              "line": line_number,
-              "event": @json.ToJson::to_json(event),
-            })
-          Ok(None) =>
-            output({ "line": line_number, "event": @json.null, "message": line })
-        }
-      } else if command == "explain" {
-        output(@json.ToJson::to_json(engine.explain_detailed(line)))
-      } else {
-        guard engine.observe(line) else {
-          let reason = match engine.explain_detailed(line).reason {
-            "input_limit" => "input_limit"
-            "blank" => "blank"
-            _ => "engine counters exhausted"
-          }
-          raise Usage("line \{line_number}: \{reason}")
-        }
-      }
+    match file {
+      Some(file) => read_logs(file, command, engine)
+      None => read_logs(@stdio.stdin, command, engine)
     }
   }
   if command == "train" {

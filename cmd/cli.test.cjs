@@ -91,7 +91,7 @@ test('train, resume, inspect, and match through the CLI', () => {
     assert.equal(run(['train', '--model', model, '--resume', '--mask-profile', '2']).status, 1);
     const failed = run(['train', '--resume', '--input', input + '.missing', '--model', model]);
     assert.equal(failed.status, 1);
-    assert.match(failed.stderr, /ENOENT/);
+    assert.match(failed.stderr, /cannot read --input/);
     assert.equal(readFileSync(model, 'utf8'), before);
     writeFileSync(model, '{"version":');
     assert.match(run(['inspect', '--model', model]).stderr, /invalid or unsupported model/);

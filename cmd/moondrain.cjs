@@ -6,7 +6,6 @@ const { mkdtemp, readFile, rename, rm, writeFile, stat } = require('node:fs/prom
 const { once } = require('node:events');
 const { dirname, join, resolve } = require('node:path');
 const { createInterface } = require('node:readline');
-const { parseArgs } = require('node:util');
 
 const help = `Usage:
   moondrain train --model FILE [--input FILE] [--resume | engine options]
@@ -16,6 +15,7 @@ const help = `Usage:
   moondrain validate|stats --model FILE
   moondrain diff --model OLD --other NEW
 
+Use --option VALUE once per option. Log input accepts LF, CRLF, CR and a leading UTF-8 BOM.
 Input defaults to stdin. Use --input - for a pipe.
 Match and explain emit JSONL. For unknown lines match returns event=null
 and message holds the original line. Explain reports the matching reason.
@@ -25,18 +25,12 @@ Stats, validate and diff each emit a JSON object.
 Engine options for new models and analyze:
   --threshold N     similarity in (0, 1] (default 0.7)
   --depth N         prefix depth 0-16 (default 2)
-  --max-children N  branch limit (default 32)
+  --max-children N  branch limit including one wildcard slot (default 32)
   --capacity N      active template limit (default 1024)
   --mask-profile N  0 legacy, 1 default, 2 network endpoints
   --config FILE     preprocessing JSON
 Resume uses the settings stored in the model. Use --top N with N >= 1.
 `;
-
-const options = Object.fromEntries([
-  ...['input', 'model', 'other', 'top', 'format', 'threshold', 'depth', 'max-children', 'capacity', 'config', 'mask-profile']
-    .map(key => [key, { type: 'string' }]),
-  ['resume', { type: 'boolean' }],
-]);
 
 const engineOptions = ['threshold', 'depth', 'max-children', 'capacity', 'config', 'mask-profile'];
 const accepted = {
@@ -54,7 +48,7 @@ const accepted = {
 function integer(value, label, min, fallback) {
   if (value === undefined) return fallback;
   const parsed = Number(value);
-  if (!/^\d+$/.test(value) || !Number.isInteger(parsed) || parsed < min || parsed > 2147483647) {
+  if (!/^(0|[1-9]\d*)$/.test(value) || !Number.isInteger(parsed) || parsed < min || parsed > 2147483647) {
     throw new Error(`invalid --${label}: ${value}`);
   }
   return parsed;
@@ -82,10 +76,21 @@ async function saveModel(path, json) {
 }
 
 async function loadModel(bridge, path) {
-  checkModelSize((await stat(path)).size);
-  const bytes = await readFile(path);
+  let bytes;
+  try {
+    checkModelSize((await stat(path)).size);
+    bytes = await readFile(path);
+  } catch (error) {
+    if (!error.code) throw error;
+    throw new Error('cannot read model file: ' + path);
+  }
   checkModelSize(bytes.length);
-  const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+  let text;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    throw new Error('cannot read model file: ' + path);
+  }
   const engine = bridge.restore(text);
   if (engine == null) throw new Error(`invalid or unsupported model: ${path}`);
   return engine;
@@ -93,21 +98,35 @@ async function loadModel(bridge, path) {
 
 async function run(args) {
   const [command, ...flags] = args;
-  if (command === undefined || command === '--help' || flags.includes('--help')) {
+  if (command === undefined || command === '--help' || (flags.length === 1 && flags[0] === '--help')) {
     process.stdout.write(help);
     return;
   }
-  if (command === '--version') { process.stdout.write('moondrain 0.9.0\n'); return; }
+  if (command === '--version' && flags.length === 0) { process.stdout.write('moondrain 0.9.0\n'); return; }
   if (!Object.hasOwn(accepted, command)) throw new Error(`unknown command: ${command}`);
-  const { values } = parseArgs({ args: flags, options });
-  for (const key of Object.keys(values)) {
-    if (!accepted[command].includes(key)) throw new Error(`--${key} is invalid for ${command}`);
+  const values = Object.create(null);
+  for (let i = 0; i < flags.length; i++) {
+    const flag = flags[i];
+    if (!flag.startsWith('--')) throw new Error('expected --option');
+    const key = flag.slice(2);
+    if (!accepted[command].includes(key) || Object.hasOwn(values, key)) {
+      throw new Error('unknown or repeated option: ' + flag);
+    }
+    if (key === 'resume') {
+      values.resume = true;
+    } else {
+      const value = flags[++i];
+      if (!value || value.startsWith('--')) throw new Error('missing value: ' + flag);
+      values[key] = value;
+    }
   }
-  if (command !== 'analyze' && !values.model) throw new Error('--model FILE is required');
+  if (command !== 'analyze' && !values.model) throw new Error('--model is required');
+  if (command === 'diff' && !values.other) throw new Error('--other is required');
   if (values.resume && engineOptions.some(key => values[key] !== undefined)) {
-    throw new Error('--resume uses the engine settings in the saved model');
+    throw new Error('--resume uses saved settings');
   }
-  const top = integer(values.top, 'top', 1, Infinity);
+  const top = integer(values.top, 'top', 0, Infinity);
+  if (top < 1) throw new Error('--top must be positive');
   const format = values.format ?? 'json';
   if (!['json', 'csv', 'table'].includes(format)) throw new Error('invalid --format');
   let bridge;
@@ -123,21 +142,33 @@ async function run(args) {
     engine = await loadModel(bridge, values.model);
   } else {
     const create = values.config ? bridge.configure_profile : bridge.create_profile;
+    if (values.threshold !== undefined &&
+        !/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(values.threshold)) {
+      throw new Error('invalid --threshold: ' + values.threshold);
+    }
     const threshold = Number(values.threshold ?? 0.7);
     if (!(threshold > 0 && threshold <= 1)) throw new Error('--threshold must be in (0, 1]');
+    let config;
+    if (values.config) {
+      try {
+        config = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await readFile(values.config));
+      } catch {
+        throw new Error('invalid or unreadable --config: ' + values.config);
+      }
+    }
     engine = create(
       threshold,
       integer(values.depth, 'depth', 0, 2),
-      integer(values['max-children'], 'max-children', 1, 32),
-      integer(values.capacity, 'capacity', 1, 1024),
+      integer(values['max-children'], 'max-children', 0, 32),
+      integer(values.capacity, 'capacity', 0, 1024),
       integer(values['mask-profile'], 'mask-profile', 0, 1),
-      values.config ? await readFile(values.config, 'utf8') : undefined,
+      config,
     );
-    if (engine == null) throw new Error('invalid engine settings (threshold: (0, 1], depth: 0–16, mask-profile: 0–2)');
+    if (engine == null && values.config) throw new Error('invalid or unreadable --config: ' + values.config);
+    if (engine == null) throw new Error('invalid engine configuration (threshold: (0, 1], depth: 0-16, mask-profile: 0-2, capacity and max-children must be positive)');
   }
 
   if (command === 'diff') {
-    if (!values.other) throw new Error('--other FILE is required');
     const other = await loadModel(bridge, values.other);
     await emit(bridge.diff(engine, other));
     return;
@@ -160,6 +191,7 @@ async function run(args) {
         } catch {
           throw new Error(`line ${lineNumber}: invalid UTF-8`);
         }
+        if (lineNumber === 1 && line.startsWith('\uFEFF')) line = line.slice(1);
         if (/^[ \t\r\n]*$/.test(line)) continue;
         if (command === 'explain') {
           await emit(bridge.explain(engine, line));
@@ -178,6 +210,9 @@ async function run(args) {
           }
         }
       }
+    } catch (error) {
+      if (error.path && values.input) throw new Error('cannot read --input: ' + values.input);
+      throw error;
     } finally {
       lines.close();
       if (input !== process.stdin) input.destroy();
