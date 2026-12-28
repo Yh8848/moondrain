@@ -26,7 +26,7 @@ node --test cmd/cli.test.cjs
 ```sh
 moon build cmd/bridge --target js --release
 chmod +x ./moondrain-linux-x86_64
-node tools/release-check.cjs ./moondrain-linux-x86_64 v0.10.0
+node tools/release-check.cjs ./moondrain-linux-x86_64 v0.11.0
 node tools/workflows.cjs ./moondrain-linux-x86_64
 node tools/model-interop.cjs ./moondrain-linux-x86_64
 node tools/recovery.cjs ./moondrain-linux-x86_64

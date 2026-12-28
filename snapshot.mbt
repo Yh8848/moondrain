@@ -23,12 +23,27 @@ pub suberror ModelError {
 /// Encode a versioned, deterministic model including its existing tree routes.
 pub fn Engine::snapshot(self : Engine) -> Json {
   let clusters = []
+  let mut version = 3
   for _, cluster in self.clusters {
-    clusters.push(cluster)
+    // A literal route is ":" + the same-position literal. Keep overflow
+    // routes explicit and never mutate a live path while encoding.
+    if cluster.path.any(fn(key) { key.length() > 1024 }) {
+      version = 4
+      let path = cluster.path.map(fn(key) {
+        if key.length() > 1024 {
+          ":"
+        } else {
+          key
+        }
+      })
+      clusters.push({ ..cluster, path, })
+    } else {
+      clusters.push(cluster)
+    }
   }
   clusters.sort_by(fn(a, b) { a.id.compare(b.id) })
   let snapshot : Snapshot = {
-    version: 3,
+    version,
     threshold: self.threshold,
     depth: self.depth,
     max_children: self.max_children,
@@ -51,7 +66,7 @@ pub fn Engine::restore(value : Json) -> Engine raise {
       let version : Int32 = @json.from_json(
         fields.get("version").unwrap_or(@json.null),
       )
-      if version != 1 && version != 2 && version != 3 {
+      if version < 1 || version > 4 {
         raise UnsupportedVersion(version)
       }
       if version < 3 {
@@ -73,7 +88,7 @@ pub fn Engine::restore(value : Json) -> Engine raise {
     _ => value
   }
   let model : Snapshot = @json.from_json(normalized)
-  if model.version != 1 && model.version != 2 && model.version != 3 {
+  if model.version < 1 || model.version > 4 {
     raise UnsupportedVersion(model.version)
   }
   guard Engine::new(
@@ -142,9 +157,22 @@ pub fn Engine::restore(value : Json) -> Engine raise {
         root
       }
     }
-    for index, key in cluster.path {
-      if key != "" && key != route_key(cluster.tokens[index]) {
-        raise InvalidModel("route conflicts with template")
+    for index, stored in cluster.path {
+      let key = if stored == ":" {
+        if model.version != 4 {
+          raise InvalidModel("literal route reference requires version 4")
+        }
+        guard cluster.tokens[index] is Literal(word) else {
+          raise InvalidModel("literal route reference requires a literal token")
+        }
+        let expanded = ":" + word
+        cluster.path[index] = expanded
+        expanded
+      } else {
+        if stored != "" && stored != route_key(cluster.tokens[index]) {
+          raise InvalidModel("route conflicts with template")
+        }
+        stored
       }
       node = match node.children.get(key) {
         Some(child) => child

@@ -20,7 +20,7 @@ Omit `--input` to read standard input. Use `train --model orders.json --resume` 
 ## Use the MoonBit library
 
 ```sh
-moon add Yh8848/moondrain@0.10.0
+moon add Yh8848/moondrain@0.11.0
 ```
 
 Add `"Yh8848/moondrain"` to the importing package's `moon.pkg`. An engine can learn one event, then query it with a new log line.
@@ -31,4 +31,4 @@ ignore(engine.learn_event("User 10 completed order 32 in 5 ms"))
 let known = engine.match_line("User 20 completed order 53 in 8 ms")
 ```
 
-The native CLI and JS adapter can exchange version 3 JSON models. Version 1 and 2 snapshots load with their historical masking behavior. For configuration, matching semantics, input limits, and test commands, see the [Chinese README](../README.md), [API guide](api.md), and [testing guide](testing.md).
+The native CLI and JS adapter can exchange version 3 and 4 JSON models. Literal routing keys longer than 1,024 UTF-16 code units use version 4. Upgrade both readers before resuming training with long prefixes. Version 1 and 2 snapshots load with their historical masking behavior. For configuration, matching semantics, input limits, and test commands, see the [Chinese README](../README.md), [API guide](api.md), and [testing guide](testing.md).

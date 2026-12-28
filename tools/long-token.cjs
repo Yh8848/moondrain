@@ -37,7 +37,7 @@ try {
         sizes[depth] = fs.statSync(join(dir, 'm.json')).size;
       }
     }
-    assert.equal(sizes[1] - sizes[0], size * mib + 3);
+    assert.equal(sizes[1] - sizes[0], 3);
     samples.push({ size, runs, sizes });
   }
   console.log(JSON.stringify({ cpu: cpus()[0].model, platform: process.platform, samples }));

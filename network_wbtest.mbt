@@ -48,14 +48,11 @@ test "legacy profile behavior and real version two snapshot remain compatible" {
 
 ///|
 test "version one model restores original numeric masking" {
-  let original = Engine::new(mask_profile=0).unwrap()
-  ignore(original.learn("value 0xff ready"))
-  guard original.snapshot() is Object(fields) else { abort("expected object") }
-  let legacy = fields.copy()
-  legacy["version"] = @json.ToJson::to_json(1)
-  legacy.remove("settings")
-  legacy.remove("mask_profile")
-  let restored = Engine::restore(@json.ToJson::to_json(legacy))
+  // Generated from the unmodified v0.1.0 bridge (139cfcb), see docs/testing.md.
+  let fixture =
+    #|{"version":1,"threshold":0.7,"depth":2,"max_children":32,"capacity":32,"clock":"3","next_id":3,"clusters":[{"id":1,"tokens":[["Literal","value"],["Literal","0xff"],["Literal","ready"]],"path":[":value",":0xff"],"touched":"1","count":1},{"id":2,"tokens":[["Literal","invoice"],"Number",["Literal","paid"]],"path":[":invoice",""],"touched":"3","count":2}]}
+  let restored = Engine::restore(@json.parse(fixture))
+  assert_eq(restored.learn("invoice 789 paid").unwrap().count, 3)
   assert_eq(restored.mask_profile, 0)
   assert_true(restored.match_line("value 0xff ready") is Some(_))
   assert_true(restored.match_line("value 0x10 ready") is None)

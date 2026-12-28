@@ -1,5 +1,16 @@
 # 测试与开发
 
+历史兼容用例见 `network_wbtest.mbt`。从 `v0.1.0` 标签的干净源码运行 `moon build cmd/bridge --target js --release`，在仓库根目录用 Node.js 执行以下脚本，得到版本 1 固定样本。当前库载入它后核对旧版十六进制字面量和续训计数。
+
+```js
+const bridge = require('./_build/js/release/build/cmd/bridge/bridge.js');
+const engine = bridge.create(0.7, 2, 32, 32);
+for (const line of ['value 0xff ready', 'invoice 123 paid', 'invoice 456 paid']) {
+  bridge.learn(engine, line);
+}
+console.log(bridge.snapshot(engine));
+```
+
 ```sh
 moon fmt --check
 moon test --target wasm-gc

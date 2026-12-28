@@ -56,11 +56,16 @@ async fn read_logs(
   reader : &@io.BinaryReader,
   command : String,
   engine : @drain.Engine,
+  source : String,
 ) -> Unit {
   let pending = @buffer.Buffer()
   let mut line_number = 0
   let mut after_cr = false
-  while reader.read() is Some(chunk) {
+  while true {
+    let part = reader.read() catch {
+      _ => raise Usage("cannot read --input: " + source)
+    }
+    guard part is Some(chunk) else { break }
     let mut start = 0
     for i, byte in chunk {
       let skip_lf = after_cr && byte == b'\n'
@@ -151,7 +156,7 @@ async fn run(args : Array[String]) -> Unit {
     return
   }
   if args.length() == 1 && args[0] == "--version" {
-    @stdio.stdout.text.write("moondrain 0.10.0\n")
+    @stdio.stdout.text.write("moondrain 0.11.0\n")
     return
   }
   let command = args[0]
@@ -292,8 +297,8 @@ async fn run(args : Array[String]) -> Unit {
     }
     defer (if file is Some(file) { file.close() })
     match file {
-      Some(file) => read_logs(file, command, engine)
-      None => read_logs(@stdio.stdin, command, engine)
+      Some(file) => read_logs(file, command, engine, options["input"])
+      None => read_logs(@stdio.stdin, command, engine, "-")
     }
   }
   if command == "train" {
@@ -307,13 +312,19 @@ async fn run(args : Array[String]) -> Unit {
       create_mode=CreateNew,
       permission=0o600,
       sync=Full,
-    )
+    ) catch {
+      _ => raise Usage("cannot save --model: " + model)
+    }
     errdefer @fs.remove(temporary, allow_missing=true)
     {
       defer writer.close()
-      writer.write(bytes)
+      writer.write(bytes) catch {
+        _ => raise Usage("cannot save --model: " + model)
+      }
     }
-    @fs.rename(temporary, model, replace=true)
+    @fs.rename(temporary, model, replace=true) catch {
+      _ => raise Usage("cannot save --model: " + model)
+    }
   }
   if command == "validate" {
     output({ "valid": true })

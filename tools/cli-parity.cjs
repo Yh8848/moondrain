@@ -33,6 +33,10 @@ try {
   const [report] = compare(['train', ...model], logs);
   assert.deepEqual(report, [{ id: 1, template: '订单 <*> 成功', count: 3 }]);
   const before = readFileSync(join(dir, 'saved.json'));
+  assert.equal(compare(['analyze', '--input', '.'], '', 1), 'moondrain: cannot read --input: .');
+  assert.equal(compare(['train', '--model', 'missing/m.json'], 'x', 1),
+    'moondrain: cannot save --model: missing/m.json');
+  assert.equal(compare(['train', '--model', '.'], 'x', 1), 'moondrain: cannot save --model: .');
   const input = '\uFEFF订单 20 成功\r\n\r中文\uFEFF消息\n\uFEFF末尾\r尾行';
   writeFileSync(join(dir, 'input.log'), input);
   const outputs = compare(['match', ...model], input);

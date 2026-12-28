@@ -65,13 +65,16 @@ function checkModelSize(bytes) {
 async function saveModel(path, json) {
   checkModelSize(Buffer.byteLength(json, 'utf8') + 1);
   const destination = resolve(path);
-  const temporary = await mkdtemp(join(dirname(destination), '.moondrain-'));
+  let temporary;
   try {
+    temporary = await mkdtemp(join(dirname(destination), '.moondrain-'));
     const file = join(temporary, 'model.json');
     await writeFile(file, json + '\n', { encoding: 'utf8', mode: 0o600, flush: true });
     await rename(file, destination);
+  } catch {
+    throw new Error('cannot save --model: ' + path);
   } finally {
-    await rm(temporary, { recursive: true, force: true });
+    if (temporary) await rm(temporary, { recursive: true, force: true });
   }
 }
 
@@ -102,7 +105,7 @@ async function run(args) {
     process.stdout.write(help);
     return;
   }
-  if (command === '--version' && flags.length === 0) { process.stdout.write('moondrain 0.10.0\n'); return; }
+  if (command === '--version' && flags.length === 0) { process.stdout.write('moondrain 0.11.0\n'); return; }
   if (!Object.hasOwn(accepted, command)) throw new Error(`unknown command: ${command}`);
   const values = Object.create(null);
   for (let i = 0; i < flags.length; i++) {
@@ -211,7 +214,9 @@ async function run(args) {
         }
       }
     } catch (error) {
-      if (error.path && values.input) throw new Error('cannot read --input: ' + values.input);
+      if (error.path || error.code === 'EISDIR' || error.syscall === 'read') {
+        throw new Error('cannot read --input: ' + (values.input || '-'));
+      }
       throw error;
     } finally {
       lines.close();

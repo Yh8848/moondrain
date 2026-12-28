@@ -92,6 +92,18 @@ try {
     ['train', '--model', model, '--mask-profile', '2', '--capacity', '2'], fixture);
   assert.deepEqual(train(native, nativeModel), train(js, jsModel));
   const snapshot = path => JSON.parse(readFileSync(path, 'utf8'));
+  const longPrefix = '订单'.repeat(512);
+  for (const [writer, reader] of [[native, js], [js, native]]) {
+    const path = join(directory, 'compact.json');
+    const record = longPrefix + ' 123 accepted';
+    run(writer, ['train', '--model', path], record);
+    const saved = snapshot(path);
+    assert.equal(saved.version, 4);
+    assert.equal(saved.clusters[0].path[0], ':');
+    assert.equal(run(reader, ['match', '--model', path], record)[0].event.cluster.id, 1);
+    run(reader, ['train', '--model', path, '--resume'], longPrefix + ' 456 accepted');
+    assert.equal(run(writer, ['inspect', '--model', path])[0][0].count, 2);
+  }
   assert.deepEqual(snapshot(nativeModel), snapshot(jsModel));
   const resume = (command, model) => run(command, ['train', '--model', model, '--resume'], suffix);
   assert.deepEqual(resume(js, nativeModel), resume(native, jsModel));

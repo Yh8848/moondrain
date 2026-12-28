@@ -8,6 +8,8 @@ MoonDrain learns templates from single-line logs as they arrive. The MoonBit lib
 
 [性能与容量报告](docs/performance.md)提供轻量训练、多模板检索、百万次淘汰、只读匹配及万模板恢复的三次独立运行结果。
 
+**v0.11.0 兼容提示**　长前缀可触发版本 4 快照。请先升级所有读取端，再续训。普通前缀继续写入版本 3。[兼容范围和回退步骤](docs/api.md#模型格式与兼容)
+
 ## 快速开始
 
 [三个可运行案例](docs/workflows.md)演示按状态码统计故障、检查升级后的新日志和提取历史订单参数。[调参实测](docs/evaluation.md#按日志来源选择配置)说明降低阈值的收益与误合并风险。
@@ -59,7 +61,7 @@ CLI 读写的模型文件上限为 64 MiB，包含 UTF-8 JSON 和末尾换行。
 ## 在 MoonBit 中使用
 
 ```sh
-moon add Yh8848/moondrain@0.10.0
+moon add Yh8848/moondrain@0.11.0
 ```
 
 在使用方的 `moon.pkg` 中导入 `"Yh8848/moondrain"`：
