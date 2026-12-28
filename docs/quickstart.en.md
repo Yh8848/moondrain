@@ -20,7 +20,7 @@ Omit `--input` to read standard input. Use `train --model orders.json --resume` 
 ## Use the MoonBit library
 
 ```sh
-moon add Yh8848/moondrain@0.9.0
+moon add Yh8848/moondrain@0.10.0
 ```
 
 Add `"Yh8848/moondrain"` to the importing package's `moon.pkg`. An engine can learn one event, then query it with a new log line.

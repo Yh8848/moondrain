@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.10.0
+
+- 统一 Native 和 JS 对 CR、CRLF、LF 及日志流开头 UTF-8 BOM 的处理。重复参数、选项值缺失和非法数字会返回错误。
 
 - 修正十份 LogHub CSV 的换行缓存问题，补充原始字节和规范化文本的 SHA-256、完整复核命令和七项基准的三轮实测记录。
 

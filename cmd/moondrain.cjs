@@ -102,7 +102,7 @@ async function run(args) {
     process.stdout.write(help);
     return;
   }
-  if (command === '--version' && flags.length === 0) { process.stdout.write('moondrain 0.9.0\n'); return; }
+  if (command === '--version' && flags.length === 0) { process.stdout.write('moondrain 0.10.0\n'); return; }
   if (!Object.hasOwn(accepted, command)) throw new Error(`unknown command: ${command}`);
   const values = Object.create(null);
   for (let i = 0; i < flags.length; i++) {

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Published version tag (e.g. v0.9.0)
+        description: Published version tag (e.g. v0.10.0)
         required: true
         type: string
   release:
@@ -36,6 +36,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.tag || github.event.release.tag_name }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -56,5 +57,31 @@ jobs:
             console.log(file, hash);
           '
           chmod +x "$ASSET"
+          git rev-parse HEAD
+      - name: Install MoonBit archives on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $moonRoot = Join-Path $env:USERPROFILE '.moon'
+          $moonArchive = Join-Path $env:RUNNER_TEMP 'moonbit.zip'
+          $coreArchive = Join-Path $env:RUNNER_TEMP 'moonbit-core.zip'
+          Invoke-WebRequest https://cli.moonbitlang.com/binaries/latest/moonbit-windows-x86_64.zip -OutFile $moonArchive
+          Invoke-WebRequest https://cli.moonbitlang.com/cores/core-latest.zip -OutFile $coreArchive
+          Expand-Archive -LiteralPath $moonArchive -DestinationPath $moonRoot -Force
+          Expand-Archive -LiteralPath $coreArchive -DestinationPath (Join-Path $moonRoot 'lib') -Force
+          & (Join-Path $moonRoot 'bin/moon.exe') bundle --all --warn-list -a
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          (Join-Path $moonRoot 'bin') | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+      - uses: hustcer/setup-moonbit@v1.22
+        if: runner.os != 'Windows'
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+      - run: moon build cmd/bridge --target js --release
       - name: Replay documented examples and resume training
         run: node tools/release-check.cjs "$ASSET" "$TAG"
+      - name: Verify downloaded CLI against the tagged JS build
+        run: |
+          node tools/workflows.cjs "$ASSET"
+          node tools/model-interop.cjs "$ASSET"
+          node tools/recovery.cjs "$ASSET"
+          node tools/cli-parity.cjs "$ASSET"

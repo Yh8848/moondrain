@@ -59,7 +59,7 @@ CLI 读写的模型文件上限为 64 MiB，包含 UTF-8 JSON 和末尾换行。
 ## 在 MoonBit 中使用
 
 ```sh
-moon add Yh8848/moondrain@0.9.0
+moon add Yh8848/moondrain@0.10.0
 ```
 
 在使用方的 `moon.pkg` 中导入 `"Yh8848/moondrain"`：

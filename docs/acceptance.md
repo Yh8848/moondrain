@@ -24,8 +24,13 @@ node --test cmd/cli.test.cjs
 在仓库根目录使用 Node.js 和下载好的原生程序运行以下检查。Windows 请替换为对应的 .exe 路径，macOS 请使用 ARM64 文件。版本参数应与下载的标签一致。
 
 ```sh
+moon build cmd/bridge --target js --release
 chmod +x ./moondrain-linux-x86_64
-node tools/release-check.cjs ./moondrain-linux-x86_64 v0.9.0
+node tools/release-check.cjs ./moondrain-linux-x86_64 v0.10.0
+node tools/workflows.cjs ./moondrain-linux-x86_64
+node tools/model-interop.cjs ./moondrain-linux-x86_64
+node tools/recovery.cjs ./moondrain-linux-x86_64
+node tools/cli-parity.cjs ./moondrain-linux-x86_64
 ```
 
 脚本在临时目录中核对版本、订单模板、三个参数和未知事件，确认只读操作后模型文件逐字节不变，再比较恢复训练与一次性训练的完整 JSON 模型。[发布包验证工作流](https://github.com/Yh8848/moondrain/actions/workflows/release-check.yml)在三个系统上从 GitHub Release 下载程序，核对 GitHub 提供的 SHA-256 并运行同一检查。仓库维护者可在 Run workflow 中指定已发布的版本标签重测。
