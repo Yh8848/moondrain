@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>MoonDrain · 日志模板实验室</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+<header><nav>
+  <strong><span class="logo" aria-hidden="true"></span>MoonDrain</strong>
+  <a href="https://github.com/Yh8848/moondrain/blob/main/docs/workflows.md">使用指南 ↗</a>
+  <a href="https://github.com/Yh8848/moondrain">GitHub ↗</a>
+</nav></header>
+<main>
+  <section class="hero">
+    <div><h1>日志模板实验室</h1>
+    <p>从历史日志中学习模板，找出新版本里首次出现的消息。</p></div>
+    <div class="art" aria-hidden="true"><div><i></i><i></i><i></i></div><b> &lt;*&gt; </b></div>
+  </section>
+  <form>
+    <div class="tools">
+      <label>示例场景 <select id="scenario"><option value="orders">订单服务升级</option><option value="checkout">结账状态码</option><option value="custom">自定义日志</option></select></label>
+      <button type="button" id="reset">重置示例</button>
+      <button type="submit" class="primary" disabled>▶　运行分析</button>
+    </div>
+    <div class="editors">
+      <label><span>历史日志 <small>学习模板</small></span>
+        <textarea id="history" spellcheck="false" wrap="off" maxlength="100000" placeholder="每行一条，粘贴历史日志"></textarea></label>
+      <label><span>新版本日志 <small>只读匹配</small></span>
+        <textarea id="incoming" spellcheck="false" wrap="off" maxlength="100000" placeholder="可选，粘贴待检查的日志"></textarea></label>
+    </div>
+    <div class="hint"><span>仅在本机浏览器处理 · 每栏最多 500 行，10 万字符</span>
+      <label><input type="checkbox" id="protect"> 结账示例配置（保留第 4 列状态码）</label></div>
+  </form>
+  <p role="status" id="status">正在加载 MoonBit 引擎…</p>
+  <section id="results" hidden>
+    <div class="heading"><h2>分析结果</h2><button id="download">↓　导出 JSON</button></div>
+    <div id="summary"></div>
+    <div class="tabs"><button id="matches" aria-pressed="true">匹配明细</button><button id="templates" aria-pressed="false">模板统计</button></div>
+    <table><thead></thead><tbody></tbody></table>
+  </section>
+</main>
+</body>
+</html>

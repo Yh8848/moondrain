@@ -1,0 +1,51 @@
+name: Publish MoonDrain demo
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'examples/**'
+      - 'cmd/bridge/**'
+      - '*.mbt'
+      - 'moon.mod'
+      - 'moon.pkg'
+      - 'tools/build-demo.cjs'
+      - 'tools/demo.test.mjs'
+      - '.github/workflows/pages.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: hustcer/setup-moonbit@v1.22
+      - run: moon build cmd/bridge --target js --release
+      - run: node tools/build-demo.cjs
+      - run: node --test tools/demo.test.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _build/site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment

@@ -1,5 +1,18 @@
 # 用 MoonDrain 排查一次服务升级
 
+在[在线实验室](https://yh8848.github.io/moondrain/)选择订单服务升级，查看匹配明细，再切换到模板统计核对计数。选择结账状态码示例，取消保留状态码后重新分析，观察模板数量从 3 变为 1。示例配置还会识别 `REQ-` 请求号并按等号分词。每次运行从历史输入重新学习，新版本日志只用于匹配。导出的 JSON 包含新日志原文和参数。
+
+本地预览需要 MoonBit、Node.js 24 和 Python 3。在仓库根目录执行以下命令并打开 http://127.0.0.1:8080/ 。
+
+```sh
+moon build cmd/bridge --target js --release
+node tools/build-demo.cjs
+node --test tools/demo.test.mjs
+python -m http.server 8080 --bind 127.0.0.1 --directory _build/site
+```
+
+## 命令行复现
+
 在仓库根目录执行下列命令。将下载的原生程序放入 PATH，命名为 `moondrain`。使用 Node.js 时先执行 `moon build cmd/bridge --target js --release`，再将命令开头的 `moondrain` 换成 `node cmd/moondrain.cjs`。示例使用合成日志，模型写入当前目录的 `orders-demo.json`，请使用空闲文件名。
 
 ## 1. 哪种故障最频繁
