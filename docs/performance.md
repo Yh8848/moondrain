@@ -1,5 +1,36 @@
 # 性能与容量验证
 
+## 超长字段和路由前缀
+
+在 Windows x64、AMD Ryzen 7 8845H、Node.js 24.21.0 上，用相同脚本运行送审提交 `37f140a` 的 Windows CI 产物及本轮 Native release 构建。预热一次后每组启动三个独立进程，交替测试深度 0 和 1。输入为一段重复的 ASCII 字母 x，后接空格与 ready，调高行长和字段限额。计时包括启动、读文件、训练、保存及输出到空设备。下表为中位毫秒数，括号中给出本轮深度 1 的最小和最大值。
+
+| 单字段大小 | 送审版深度 0 | 本轮深度 0 | 送审版深度 1 | 本轮深度 1 | 深度 1 快照字节 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 MiB | 183 | 232 | 208 | 242（228–248） | 2,097,580 |
+| 2 MiB | 417 | 433 | 420 | 462（456–466） | 4,194,732 |
+| 4 MiB | 1,000 | 806 | 1,061 | 841（834–856） | 8,389,036 |
+| 8 MiB | 2,834 | 1,624 | 2,894 | 1,654（1,639–1,657） | 16,777,644 |
+
+本轮原生输入按块扫描换行，直接按 UTF-8 字节写入临时模型。8 MiB 用例深度 1 的中位耗时下降约 43%，1 MiB 用例增加 34 ms。该实验测量整条命令，无法单独归因于 JSON 序列化。默认单字段限制为 65,536 个字符串索引单位。
+
+快照版本 3 在 tokens 和 path 中分别保存字面量及其路由键，以便恢复分支溢出后的实际路径。本例深度 1 比深度 0 恰好多出字段字节数加 3 字节。路由溢出或掩码字段采用空键，实际开销取决于输入。长字段反复出现在前缀时可试验较小的深度，并复核匹配结果和候选数量。
+
+## 稳定性复测
+
+同一主机上，JS release 运行 `node tools/evaluate.cjs --long` 处理一千万条合成订单，耗时 40.17 秒，峰值 RSS 为 257,236 KiB，最终活跃模板 1 个。另一次独立运行 `node tools/workloads.cjs --worker restore` 恢复万模板快照 20 次，共 1.75 秒，峰值 RSS 为 604,708 KiB。百万条不同前缀的复测淘汰了 999,872 个模板，活跃数为 128，树节点为 257，每次采样均通过快照往返校验。各项均为单次测量。
+
+在仓库根目录构建原生 CLI 和 JS 后，可用以下命令复核。Windows 上将程序路径换成对应的 .exe 文件。
+
+```sh
+moon build cmd/moondrain --target native --release
+moon build cmd/bridge --target js --release
+node tools/long-token.cjs _build/native/release/build/cmd/moondrain/moondrain.exe
+node tools/model-boundary.cjs _build/native/release/build/cmd/moondrain/moondrain.exe
+node tools/model-interrupt.cjs _build/native/release/build/cmd/moondrain/moondrain.exe
+```
+
+边界测试在临时目录生成 1,024 个不同模板，按每个后端的序列化开销校准输入。两端都要能读写恰好 64 MiB 的快照，多 1 字节时拒绝读写，失败写入保留旧文件。中断实验通过文件系统通知捕获临时文件创建，强制终止训练进程，再用两端校验并恢复训练。通知延迟可能错过替换前的窗口，脚本会报告失败。CI 另用目录占用目标路径，稳定复现替换失败并检查临时文件清理。
+
 ## 百万条不同前缀日志的淘汰与恢复
 
 执行 `moon build cmd/bridge --target js --release` 后运行 `node --expose-gc tools/retention.cjs`。每行的服务和区域名称都不同。相似度阈值为 1，路由深度为 2，模板容量为 128，分支上限为 129。每 25 万条核对计数、树节点、最近保留和刚淘汰的模板，并恢复快照进行比较。

@@ -29,10 +29,7 @@ async fn output(value : Json) -> Unit {
 }
 
 ///|
-async fn check_model_size(path : String) -> Unit {
-  let size = @fs.file_size(path) catch {
-    _ => raise Usage("cannot read model file: " + path)
-  }
+fn check_model_size(size : Int64) -> Unit raise {
   if size > 67108864L {
     raise Usage("model exceeds 64 MiB")
   }
@@ -40,7 +37,10 @@ async fn check_model_size(path : String) -> Unit {
 
 ///|
 async fn load_model(path : String) -> @drain.Engine {
-  check_model_size(path)
+  let size = @fs.file_size(path) catch {
+    _ => raise Usage("cannot read model file: " + path)
+  }
+  check_model_size(size)
   let text = @fs.read_text(path) catch {
     _ => raise Usage("cannot read model file: " + path)
   }
@@ -299,14 +299,20 @@ async fn run(args : Array[String]) -> Unit {
   if command == "train" {
     // Exclusive creation prevents overwriting another writer's temporary file.
     let temporary = model + ".moondrain-" + @env.now().to_string()
-    @fs.write_text(
+    let bytes = @utf8.encode(engine.snapshot().stringify() + "\n")
+    check_model_size(bytes.length().to_int64())
+    let writer = @fs.open(
       temporary,
-      engine.snapshot().stringify() + "\n",
+      mode=WriteOnly,
       create_mode=CreateNew,
+      permission=0o600,
       sync=Full,
     )
     errdefer @fs.remove(temporary, allow_missing=true)
-    check_model_size(temporary)
+    {
+      defer writer.close()
+      writer.write(bytes)
+    }
     @fs.rename(temporary, model, replace=true)
   }
   if command == "validate" {

@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
-const { mkdtempSync, readFileSync, writeFileSync, rmSync } = require('node:fs');
+const { mkdtempSync, readFileSync, readdirSync, writeFileSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
 
@@ -118,6 +118,14 @@ function checkReplay() {
 }
 
 try {
+  // An existing directory cannot be replaced by a regular file. This
+  // exercises clean-up after the staged write succeeds and rename fails.
+  const destination = mkdtempSync(join(dir, 'directory-'));
+  const entries = readdirSync(dir).sort();
+  for (const command of [native, js]) {
+    run(command, ['train', '--model', destination], 'order 101 paid', 1);
+    assert.deepEqual(readdirSync(dir).sort(), entries);
+  }
   checkMasks(native);
   checkMasks(js);
   checkRecovery(native);

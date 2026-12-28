@@ -68,7 +68,7 @@ async function saveModel(path, json) {
   const temporary = await mkdtemp(join(dirname(destination), '.moondrain-'));
   try {
     const file = join(temporary, 'model.json');
-    await writeFile(file, json + '\n', { encoding: 'utf8', mode: 0o600 });
+    await writeFile(file, json + '\n', { encoding: 'utf8', mode: 0o600, flush: true });
     await rename(file, destination);
   } finally {
     await rm(temporary, { recursive: true, force: true });
