@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
-const { mkdtempSync, readFileSync, readdirSync, writeFileSync, rmSync } = require('node:fs');
+const { closeSync, mkdtempSync, openSync, readFileSync, readdirSync, writeFileSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
 
@@ -13,9 +13,23 @@ const right = join(dir, 'right.json');
 const read = path => JSON.parse(readFileSync(path, 'utf8'));
 
 function run([binary, ...entry], args, input = '', expected = 0) {
-  const result = spawnSync(binary, [...entry, ...args], {
-    cwd: dir, input, encoding: 'utf8', timeout: 30000, maxBuffer: 8 * 1024 * 1024,
-  });
+  // Invalid snapshots can terminate the CLI before spawnSync writes to stdin.
+  // Keep checking the actual exit code and diagnostics without racing the pipe.
+  const options = { cwd: dir, encoding: 'utf8', timeout: 30000, maxBuffer: 8 * 1024 * 1024 };
+  let result;
+  if (expected && input) {
+    const file = join(dir, 'rejected-input.log');
+    writeFileSync(file, input);
+    const fd = openSync(file, 'r');
+    try {
+      result = spawnSync(binary, [...entry, ...args], { ...options, stdio: [fd, 'pipe', 'pipe'] });
+    } finally {
+      closeSync(fd);
+      rmSync(file);
+    }
+  } else {
+    result = spawnSync(binary, [...entry, ...args], { ...options, input });
+  }
   assert.ifError(result.error);
   assert.equal(result.status, expected, args.join(' ') + ' ' + result.stderr);
   if (expected) {
