@@ -2,16 +2,15 @@
 
 import argparse
 import csv
+import hashlib
 import io
 import json
 import os
 import subprocess
-import hashlib
 import time
 from collections import Counter
 from pathlib import Path
 from urllib.request import urlopen
-
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -60,24 +59,33 @@ def pairs(n):
     return n * (n - 1) // 2
 
 
-def fetch_csv(dataset):
+def normalized_csv(raw):
+    return raw.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+
+
+def source_bytes(dataset, *, fresh=False):
     cache = ROOT / "_build" / "evaluation" / REVISION
     cache.mkdir(parents=True, exist_ok=True)
-    file = cache / f"{dataset}.csv"
-    if file.exists():
-        return file.read_text(encoding="utf-8-sig")
+    # Older .csv caches may contain an extra CR for every CRLF on Windows.
+    file = cache / f"{dataset}.raw.csv"
+    if not fresh and file.exists():
+        return file.read_bytes()
     url = f"{SOURCE}/{dataset}/{dataset}_2k.log_structured.csv"
     for attempt in range(4):
         try:
             with urlopen(url, timeout=30) as response:
-                text = response.read().decode("utf-8-sig")
-            text = text.replace("\r\n", "\n").replace("\r", "\n")
-            file.write_bytes(text.encode("utf-8"))
-            return text
+                raw = response.read()
+            normalized_csv(raw)  # Reject invalid UTF-8 before caching.
+            file.write_bytes(raw)
+            return raw
         except OSError:
             if attempt == 3:
                 raise
             time.sleep(1)
+
+
+def fetch_csv(dataset):
+    return normalized_csv(source_bytes(dataset))
 
 
 def metrics(expected, observed):
@@ -132,7 +140,7 @@ def verify_differential():
         ]))
     scenarios.extend([
         ("length-groups", ["worker ready", "worker is ready", "worker ready", "worker is ready"]),
-        ("unicode-prefix", ["北京 服务 ready", "上海 服务 ready", "北京 服务 ready"]),
+        ("unicode-prefix", ["鍖椾含 鏈嶅姟 ready", "涓婃捣 鏈嶅姟 ready", "鍖椾含 鏈嶅姟 ready"]),
         ("whitespace", ["peer  service ready", "peer\tservice\tready", "peer service ready"]),
         ("independent-prefixes", ["alpha service task ready", "beta service task ready",
                                   "alpha service task ready", "beta service task ready"]),
@@ -153,29 +161,52 @@ def verify_differential():
                     f"{name}, step {index + 1}, input={lines[index]!r}: "
                     f"MoonDrain={actual!r}, Drain3={expected!r}"
                 )
-    print(json.dumps({"shared_trace_scenarios": len(scenarios),
-                      "shared_trace_steps": sum(len(lines) for _, lines in scenarios)}), flush=True)
+    return {"shared_trace_scenarios": len(scenarios),
+            "shared_trace_steps": sum(len(lines) for _, lines in scenarios)}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--synthetic-only", action="store_true",
                         help="verify shared traces without downloading datasets")
+    parser.add_argument("--fresh", action="store_true", help="download even when raw CSV is cached")
+    parser.add_argument("--verify", action="store_true", help="compare traces, both digests and all metrics with the reference")
     options = parser.parse_args()
-    verify_differential()
+    if options.synthetic_only and (options.fresh or options.verify):
+        parser.error("--synthetic-only excludes --fresh and --verify")
+    trace = verify_differential()
+    print(json.dumps(trace), flush=True)
     if options.synthetic_only:
         return
+    reference = {}
+    if options.verify:
+        path = ROOT / "docs" / "evaluation-v08.jsonl"
+        header, *records = map(json.loads, path.read_text(encoding="utf8").splitlines())
+        if header != trace:
+            raise ValueError("synthetic trace count differs")
+        if [row["dataset"] for row in records] != list(DATASETS):
+            raise ValueError("unexpected dataset list or order")
+        reference = {row["dataset"]: row for row in records}
     for dataset in DATASETS:
-        csv_text = fetch_csv(dataset)
+        raw = source_bytes(dataset, fresh=options.fresh)
+        csv_text = normalized_csv(raw)
         rows = [row for row in csv.DictReader(io.StringIO(csv_text)) if row["Content"].strip()]
         lines = [row["Content"] for row in rows]
         labels = [row["EventId"] for row in rows]
-        print(json.dumps({
+        record = {
             "dataset": dataset, "lines": len(lines),
+            "raw_sha256": hashlib.sha256(raw).hexdigest(),
             "sha256": hashlib.sha256(csv_text.encode("utf-8")).hexdigest(),
             "moondrain": metrics(labels, moon_assignments(lines)),
             "drain3": metrics(labels, drain_assignments(lines)),
-        }), flush=True)
+        }
+        if options.verify:
+            expected = reference[dataset]
+            mismatches = sorted(key for key in record.keys() | expected.keys()
+                                if key not in record or key not in expected or record[key] != expected[key])
+            if mismatches:
+                raise ValueError(f"{dataset}: mismatched fields {mismatches}")
+        print(json.dumps(record), flush=True)
 
 
 if __name__ == "__main__":

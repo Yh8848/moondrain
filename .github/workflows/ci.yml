@@ -61,6 +61,7 @@ jobs:
         if: runner.os == 'Linux'
         run: node tools/model-boundary.cjs _build/native/release/build/cmd/moondrain/moondrain.exe
       - run: python tools/network-oracle.py | node tools/network-oracle.cjs
+      - run: python tools/test_evaluation.py
       - name: Compare synthetic traces with Drain3
         if: runner.os == 'Linux'
         run: |

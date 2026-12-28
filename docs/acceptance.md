@@ -38,6 +38,8 @@ node tools/release-check.cjs ./moondrain-linux-x86_64 v0.9.0
 
 ## 验收证据
 
+完整数据复核可按[复测流程](evaluation.md#独立复核步骤)安装 Python 依赖并构建 JS 桥接层，执行 `python tools/evaluate.py --fresh --verify`。预期退出码为 0，首行包含 106 个场景与 525 步，后续十行各含 2,000 条有效日志。两种 SHA-256 和双方指标均参与比较。
+
 | 验收项 | 复核方式 |
 | --- | --- |
 | 源码与安装 | GitHub Release 提供原生程序，Mooncakes 提供可安装的库。 [GitHub Release](https://github.com/Yh8848/moondrain/releases/latest) · [Mooncakes](https://mooncakes.io/docs/Yh8848/moondrain) |
