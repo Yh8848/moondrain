@@ -9,6 +9,57 @@ fn rejects(model : Snapshot) -> Bool {
 }
 
 ///|
+test "restore checks masks against profile and configured names" {
+  let engine = Engine::new(mask_profile=2).unwrap()
+  ignore(engine.learn("peer [::1]:80 ready"))
+  let model : Snapshot = @json.from_json(engine.snapshot())
+  assert_false(rejects(model))
+  assert_true(rejects({ ..model, mask_profile: 1, }))
+  assert_true(rejects({ ..model, version: 2, }))
+  let disabled = { ..model.settings, builtin_masks: false, }
+  assert_true(rejects({ ..model, settings: disabled, }))
+  let cluster = model.clusters[0]
+  for token in [Number, Decimal, IPv4, IPv6, Uuid, Custom("hex")] {
+    let changed = {
+      ..cluster,
+      tokens: [Literal("peer"), token, Literal("ready")],
+    }
+    let sample = { ..model, clusters: [changed], }
+    assert_false(rejects(sample))
+    assert_true(rejects({ ..sample, settings: disabled, }))
+  }
+  let plain = Engine::new(mask_profile=1).unwrap()
+  ignore(plain.learn("peer [::1]:80 ready"))
+  let old : Snapshot = @json.from_json(plain.snapshot())
+  assert_false(rejects(old))
+  assert_true(rejects({ ..old, mask_profile: 2, }))
+}
+
+///|
+test "custom rules need distinct names and survive with builtins disabled" {
+  let settings = {
+    ..Settings::default(),
+    builtin_masks: false,
+    rules: [{ name: "order_id", prefix: "ID-", suffix: "", }],
+  }
+  for
+    name in [
+      "integer", "decimal", "ipv4", "ipv6", "uuid", "wildcard", "hex", "scientific",
+      "mac", "timestamp", "ipv4_endpoint", "ipv6_endpoint",
+    ] {
+    let invalid = { ..settings, rules: [{ ..settings.rules[0], name, }], }
+    assert_true(Engine::new(settings=invalid) is None)
+  }
+  let engine = Engine::new(settings~, mask_profile=0).unwrap()
+  ignore(engine.learn("job ID-AA started"))
+  let saved : Snapshot = @json.from_json(engine.snapshot())
+  assert_false(rejects(saved))
+  assert_true(rejects({ ..saved, settings: { ..settings, rules: [], }, }))
+  let restored = Engine::restore(engine.snapshot())
+  assert_eq(restored.learn("job ID-BB started").unwrap().count, 2)
+}
+
+///|
 test "model validator rejects invalid metadata settings and routes" {
   let engine = Engine::new().unwrap()
   ignore(engine.learn("alpha server ready"))

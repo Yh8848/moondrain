@@ -35,6 +35,25 @@ pub fn Settings::default() -> Settings {
 }
 
 ///|
+fn reserved_mask_name(name : String) -> Bool {
+  match name {
+    "integer"
+    | "decimal"
+    | "ipv4"
+    | "ipv6"
+    | "uuid"
+    | "wildcard"
+    | "scientific"
+    | "hex"
+    | "mac"
+    | "timestamp"
+    | "ipv4_endpoint"
+    | "ipv6_endpoint" => true
+    _ => false
+  }
+}
+
+///|
 fn Settings::valid(self : Settings) -> Bool {
   if self.max_line_length < 1 ||
     self.max_tokens < 1 ||
@@ -44,6 +63,7 @@ fn Settings::valid(self : Settings) -> Bool {
   let names = Map([])
   for rule in self.rules {
     if rule.name.is_empty() ||
+      reserved_mask_name(rule.name) ||
       (rule.prefix.is_empty() && rule.suffix.is_empty()) ||
       names.contains(rule.name) {
       return false
@@ -95,30 +115,33 @@ fn Engine::checked_words(
 
 ///|
 fn Engine::masked(self : Engine, words : Array[String]) -> Array[Token] {
-  words.mapi(fn(index, word) {
-    if self.settings.protected_positions.contains(index) {
-      return Literal(word)
+  words.mapi(fn(index, word) { self.mask_word(index, word) })
+}
+
+///|
+fn Engine::mask_word(self : Engine, index : Int32, word : String) -> Token {
+  if self.settings.protected_positions.contains(index) {
+    return Literal(word)
+  }
+  for rule in self.settings.rules {
+    if word.has_prefix(rule.prefix) &&
+      word.has_suffix(rule.suffix) &&
+      word.length() > rule.prefix.length() + rule.suffix.length() {
+      return Custom(rule.name)
     }
-    for rule in self.settings.rules {
-      if word.has_prefix(rule.prefix) &&
-        word.has_suffix(rule.suffix) &&
-        word.length() > rule.prefix.length() + rule.suffix.length() {
-        return Custom(rule.name)
-      }
-    }
-    if self.settings.builtin_masks {
-      if self.mask_profile == 2 {
-        mask_network(word)
-      } else {
-        let token = mask(word)
-        if self.mask_profile == 0 && token is Custom(_) {
-          Literal(word)
-        } else {
-          token
-        }
-      }
+  }
+  if self.settings.builtin_masks {
+    if self.mask_profile == 2 {
+      mask_network(word)
     } else {
-      Literal(word)
+      let token = mask(word)
+      if self.mask_profile == 0 && token is Custom(_) {
+        Literal(word)
+      } else {
+        token
+      }
     }
-  })
+  } else {
+    Literal(word)
+  }
 }

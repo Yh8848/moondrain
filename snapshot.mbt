@@ -116,9 +116,16 @@ pub fn Engine::restore(value : Json) -> Engine raise {
       raise InvalidModel("cluster counts or token limits exceed model bounds")
     }
     for index, token in cluster.tokens {
+      if !engine.supports_token(token) {
+        raise InvalidModel(
+          "token conflicts with mask profile or configured rules",
+        )
+      }
       match token {
         Literal(word) =>
-          if word.is_empty() || word.length() > model.settings.max_token_length {
+          if word.is_empty() ||
+            word.length() > model.settings.max_token_length ||
+            engine.mask_word(index, word) != token {
             raise InvalidModel("invalid literal token")
           }
         _ =>
@@ -176,4 +183,20 @@ pub fn Engine::restore(value : Json) -> Engine raise {
     engine.refresh(cluster.id)
   }
   engine
+}
+
+///|
+fn Engine::supports_token(self : Engine, token : Token) -> Bool {
+  match token {
+    Literal(_) | Any => true
+    Custom("ipv4_endpoint") | Custom("ipv6_endpoint") =>
+      self.settings.builtin_masks && self.mask_profile == 2
+    Custom("scientific")
+    | Custom("hex")
+    | Custom("mac")
+    | Custom("timestamp") =>
+      self.settings.builtin_masks && self.mask_profile >= 1
+    Custom(name) => self.settings.rules.any(fn(rule) { rule.name == name })
+    Number | Decimal | IPv4 | IPv6 | Uuid => self.settings.builtin_masks
+  }
 }

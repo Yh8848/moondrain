@@ -39,7 +39,20 @@ let engine = @moondrain.Engine::new(settings=settings).unwrap()
 
 CLI 用 --config examples/preprocessing.json 加载同一 Settings。配置按完整 JSON 对象提供，字段见示例。模型恢复使用保存的配置，--resume 禁止覆盖。
 
+## 训练事件和规则命名
+
+`Engine::update` 创建模板时返回 `created`，已有模板的字面量或参数类型发生泛化时返回 `updated`，仅累计命中次数时返回 `matched`。例如阈值为 0.5 时，依次训练 `svc 1 ok` 和 `svc 1.5 ok`，两次都显示 `svc <*> ok`。第二次参数从 `integer` 泛化到 `wildcard`，随后 `svc abc ok` 也能命中。可通过 `event.parameters` 查看当前约束。
+
+自定义规则名区分大小写。所有配置都保留以下名称，防止用户字段与内置类型混用。
+
+- `integer`、`decimal`、`ipv4`、`ipv6`、`uuid`、`wildcard`
+- `scientific`、`hex`、`mac`、`timestamp`、`ipv4_endpoint`、`ipv6_endpoint`
+
+旧配置若使用保留名，请将规则改为业务名称（如 `request_hex`），从原日志训练到新文件。旧模型可能已经合并不同来源的值，仅修改模板名称无法拆分历史计数。
+
 ## 模型格式与兼容
+
+恢复时按模型记录的版本、内置掩码开关和规则校验类型。端点类型要求 `mask_profile=2`，科学计数等扩展类型要求 `mask_profile=1` 或 `2`。受保护位置保留字面量，自定义类型必须有对应规则。结构校验可以发现配置与现存模板矛盾的情况。若两套配置产生的模板类型相同，校验无法判断配置是否被改动过。
 
 当前模型格式为版本 3，包含 mask_profile。版本 2 在版本 1 的基础上增加 settings。加载版本 1 时恢复早期数字、IP 和 UUID 掩码，mask_profile 为 0。加载版本 2 时恢复 v0.2/v0.3 的内置掩码，mask_profile 为 1。新引擎默认使用 1，启用新增网络地址识别时指定 2。保存后写入版本 3 并记录实际 mask_profile。无法识别的版本、重复 ID、非法计数、路径与模板不一致或超分支限制的模型会返回错误。核心 restore 接受 JSON 值，文本解析与重复键检查由调用方负责。
 

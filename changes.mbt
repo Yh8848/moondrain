@@ -26,14 +26,15 @@ pub fn Engine::update(self : Engine, line : String) -> TrainingChange? {
   } else {
     0
   }
+  // Masked tokens and Any both render as <*>. Keep the constraints before
+  // learning mutates the selected cluster in place.
+  let before = previous.map(fn(cluster) { cluster.tokens.copy() })
   guard self.learn_tokens(input) is Some(cluster) else { return None }
   let event = cluster.event(words)
-  let kind = if previous is None {
-    "created"
-  } else if previous_template != event.cluster.template {
-    "updated"
-  } else {
-    "matched"
+  let kind = match before {
+    None => "created"
+    Some(tokens) if tokens == cluster.tokens => "matched"
+    Some(_) => "updated"
   }
   Some({ kind, previous_template, evicted_id, event, })
 }

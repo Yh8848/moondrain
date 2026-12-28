@@ -26,6 +26,32 @@ function run([binary, ...entry], args, input = '', expected = 0) {
   return result.stdout.trim().split(/\r?\n/).map(JSON.parse);
 }
 
+function checkMasks(command) {
+  const model = join(dir, 'endpoint.json');
+  const config = join(dir, 'rules.json');
+  const args = ['--model', model];
+  const log = 'peer [::1]:80 ready';
+  run(command, ['train', ...args, '--mask-profile', '2'], log);
+  const saved = readFileSync(model);
+  const data = JSON.parse(saved);
+  for (const change of [{ mask_profile: 1 }, { version: 2 },
+    { settings: { ...data.settings, builtin_masks: false } }]) {
+    const changed = JSON.stringify({ ...data, ...change });
+    writeFileSync(model, changed);
+    run(command, ['validate', ...args], '', 1);
+    run(command, ['train', ...args, '--resume'], log, 1);
+    assert.equal(readFileSync(model, 'utf8'), changed);
+  }
+  writeFileSync(model, saved);
+  writeFileSync(config, JSON.stringify({
+    ...data.settings, rules: [{ name: 'hex', prefix: 'ID-', suffix: '' }],
+  }));
+  run(command, ['train', ...args, '--config', config, '--depth', '0'], 'a ID-12 b\na 0x1f b', 1);
+  assert.deepEqual(readFileSync(model), saved);
+  const [report] = run(command, ['train', ...args, '--resume'], 'peer [::2]:81 ready');
+  assert.equal(report[0].count, 2);
+}
+
 function checkRecovery(command) {
   run(command, ['train', '--model', left], 'User paid invoice');
   const backup = readFileSync(left);
@@ -92,6 +118,8 @@ function checkReplay() {
 }
 
 try {
+  checkMasks(native);
+  checkMasks(js);
   checkRecovery(native);
   checkRecovery(js);
   checkReplay();
