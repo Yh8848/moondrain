@@ -13,6 +13,8 @@ console.log(bridge.snapshot(engine));
 
 ```sh
 moon fmt --check
+moon check --target all --deny-warn
+moon test --target all --release
 moon test --target wasm-gc
 moon test --target wasm
 moon test --target js
@@ -23,7 +25,7 @@ moon build cmd/moondrain --target native --release
 node tools/native-smoke.cjs _build/native/release/build/cmd/moondrain/moondrain.exe
 ```
 
-Native 编译需要平台 C 工具链，Windows 使用 MSVC。当前开发主机使用 GCC 时无法构建 MoonBit 的 Windows 运行时，可从通过 CI 的 Windows 原生产物运行端到端验证。
+Native 编译需要平台 C 工具链，Windows 使用 MSVC。请在 Visual Studio 开发者命令行中运行 Native 测试，或下载 Windows 原生程序按[发布验证步骤](acceptance.md#复核已发布的原生程序)复测。
 
 测试包含阈值和并列选择、掩码和字面通配符、模型恢复、旧模型升级、损坏路径、资源限制、只读状态一致性和容量淘汰。固定种子的审计测试覆盖 4 种容量各 2,000 次训练，每隔 37 次恢复模型并核对 ID、链表与快照。多个向量用例在同一个测试函数内执行，测试函数数与检查条件数不同。
 

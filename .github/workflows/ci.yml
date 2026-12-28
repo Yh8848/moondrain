@@ -41,6 +41,8 @@ jobs:
         if: runner.os == 'Windows'
       - run: moon version --all
       - run: moon fmt --check
+      - run: moon check --target all --deny-warn
+      - run: moon test --target all --release
       - run: moon test --target wasm-gc
       - run: moon test --target wasm
       - run: moon test --target native

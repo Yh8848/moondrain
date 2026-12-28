@@ -2,7 +2,9 @@
 
 ## v0.1.0 聚类质量基线
 
-使用 LogHub 2k 的已标注样本，按记录顺序读取其中的 `Content` 和 `EventId`。数据由 [LogHub](https://github.com/logpai/loghub) 提供，脚本从 [LogParser 的固定提交](https://github.com/logpai/logparser/tree/d9d4180784cde9afef990eeeb458591011933f9b/data/loghub_2k) 获取 CSV。数据未收录进仓库。
+使用 LogHub 2k 的已标注样本，按记录顺序读取其中的 `Content` 和 `EventId`。数据由 [LogHub](https://github.com/logpai/loghub) 提供，脚本从 [LogParser 的固定提交](https://github.com/logpai/logparser/tree/d9d4180784cde9afef990eeeb458591011933f9b/data/loghub_2k) 获取 CSV。仓库只收录评估结果。
+
+LogHub 数据供研究或学术工作使用，复用和分发请遵循[数据集许可与引用要求](https://github.com/logpai/loghub#license)。研究引用见 [LogHub 论文与引用信息](https://github.com/logpai/loghub/blob/master/CITATION)。
 
 两个引擎使用 0.70 阈值、两层前缀、32 个子分支上限与 1024 个模板上限。Drain3 固定为 0.9.11，启用其数字路由；MoonDrain 使用内置掩码及自身的路由与并列处理规则。公开数据比较的是共同参数下各自的行为。另有一组不含掩码字段的固定日志验证两者归属关系一致。
 

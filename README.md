@@ -12,6 +12,14 @@ MoonDrain learns templates from single-line logs as they arrive. The MoonBit lib
 
 ## 快速开始
 
+安装 MoonBit 后，在仓库根目录运行内置示例。
+
+```sh
+moon run cmd/demo --target wasm-gc
+```
+
+三条订单日志归入同一模板，计数从 1 增至 3。接着程序用新日志做只读匹配，订单命中模板 1，支付网关超时显示为 `unknown`。
+
 [三个可运行案例](docs/workflows.md)演示按状态码统计故障、检查升级后的新日志和提取历史订单参数。[调参实测](docs/evaluation.md#按日志来源选择配置)说明降低阈值的收益与误合并风险。
 
 从 GitHub Release 下载对应系统的原生 CLI，或安装 MoonBit 工具链和平台 C 编译器后从源码运行。Windows 原生构建使用 MSVC。以下命令在仓库根目录执行：
