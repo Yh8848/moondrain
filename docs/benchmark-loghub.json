@@ -1,0 +1,46 @@
+{
+  "revision": "d9d4180784cde9afef990eeeb458591011933f9b",
+  "datasets": [
+    "HDFS",
+    "Hadoop",
+    "BGL",
+    "Spark",
+    "Zookeeper",
+    "Linux",
+    "Apache",
+    "OpenStack",
+    "OpenSSH",
+    "HPC"
+  ],
+  "runs": [
+    {
+      "node": "v24.21.0",
+      "platform": "win32",
+      "arch": "x64",
+      "lines": 20000,
+      "seconds": 0.1668238,
+      "linesPerSecond": 119887,
+      "peakRssKiB": 72220
+    },
+    {
+      "node": "v24.21.0",
+      "platform": "win32",
+      "arch": "x64",
+      "lines": 20000,
+      "seconds": 0.16872109999999998,
+      "linesPerSecond": 118539,
+      "peakRssKiB": 72560
+    },
+    {
+      "node": "v24.21.0",
+      "platform": "win32",
+      "arch": "x64",
+      "lines": 20000,
+      "seconds": 0.16624919999999999,
+      "linesPerSecond": 120301,
+      "peakRssKiB": 71984
+    }
+  ],
+  "medianLinesPerSecond": 119887,
+  "maxPeakRssKiB": 72560
+}

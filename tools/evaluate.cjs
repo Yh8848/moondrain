@@ -7,7 +7,27 @@ const { performance } = require('node:perf_hooks');
 const mode = process.argv[2];
 const churn = mode === '--churn';
 const engine = bridge.create(churn ? 1 : 0.7, 2, 32, churn ? 128 : 1024);
-if (mode === '--benchmark' || mode === '--long' || churn) {
+if (mode === '--loghub') {
+  const batches = JSON.parse(readFileSync(0, 'utf8'));
+  let count = 0;
+  const start = performance.now();
+  for (const { dataset, lines, clusters } of batches) {
+    const miner = bridge.create(0.7, 2, 32, 1024);
+    for (const line of lines) {
+      if (!bridge.learn(miner, line)) throw Error(`${dataset}: rejected line`);
+      count++;
+    }
+    if (JSON.parse(bridge.summary(miner)).length !== clusters) {
+      throw Error(`${dataset}: unexpected template count`);
+    }
+  }
+  const seconds = (performance.now() - start) / 1000;
+  console.log(JSON.stringify({
+    node: process.version, platform: process.platform, arch: process.arch,
+    lines: count, seconds, linesPerSecond: Math.round(count / seconds),
+    peakRssKiB: process.resourceUsage().maxRSS,
+  }));
+} else if (mode === '--benchmark' || mode === '--long' || churn) {
   const start = performance.now();
   const count = churn ? 100_000 : (mode === '--long' ? 10_000_000 : 1_000_000);
   for (let i = 0; i < count; i += 1) {

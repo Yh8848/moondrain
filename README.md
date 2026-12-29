@@ -1,6 +1,6 @@
 # MoonDrain
 
-[在线体验](https://yh8848.github.io/moondrain/) · [English quickstart](docs/quickstart.en.md) · [下载原生 CLI](https://github.com/Yh8848/moondrain/releases/latest)
+[在线体验](https://yh8848.github.io/moondrain/) · [三分钟验收](docs/acceptance.md) · [English quickstart](docs/quickstart.en.md) · [下载原生 CLI](https://github.com/Yh8848/moondrain/releases/latest)
 
 MoonDrain learns templates from single-line logs as they arrive. The MoonBit library keeps a bounded model in memory and returns template IDs, counts, and original parameters. A MoonBit Native CLI and a Node.js adapter stream files and stdin into the same engine.
 

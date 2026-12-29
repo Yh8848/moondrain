@@ -1,5 +1,34 @@
 # MoonDrain 验收复核
 
+## 三分钟验收
+
+**第 1 分钟，确认模板与参数。** 打开[在线实验室](https://yh8848.github.io/moondrain/)，选择订单服务升级。三条历史日志应学到一个模板。新订单命中 ID 1，参数依次为 `5120`、`9910`、`131`。支付超时显示为未知。切到模板统计，训练计数仍为 3。
+
+**第 2 分钟，验证误合并。** 切换到结账状态码示例，查看模板统计。503 出现 3 次，200 出现 2 次，504 出现 1 次。取消示例配置后重新分析，状态码随其他数字一起被掩码，六行归入同一模板。此时 502 也会命中。点击“重置示例”恢复配置，502 再次显示为未知。可导出 JSON 核对两次结果。[示例配置](../examples/preprocessing.json)
+
+**第 3 分钟，从源码验证。** 已装好 MoonBit 的评审可在仓库根目录执行以下命令。首次安装和下载源码的时间取决于网络。内置示例末尾应依次输出 `known #1` 和 `unknown`。测试摘要应显示零失败。
+
+```sh
+moon run cmd/demo --target wasm-gc
+moon test --target wasm-gc
+```
+
+## 申报承诺与证据
+
+| 申报项 | 核验动作与预期结果 |
+| --- | --- |
+| 在线学习、固定深度树、相似度 | [训练测试](../engine_test.mbt)验证模板泛化和 ID 稳定。[路由测试](../tree_test.mbt)覆盖分支溢出。[选择测试](../selection_test.mbt)核对阈值和并列规则。 |
+| 动态掩码、模板计数、参数提取 | [订单参数](../parameters_test.mbt)检查原始值与顺序。[IPv4](../ipv4_test.mbt)及[网络字段](../network_test.mbt)检查类型和恢复结果。 |
+| 有界模板与淘汰 | [容量测试](../tree_test.mbt)将容量设为 2，重新训练 alpha、只读匹配 beta 后插入 gamma，应淘汰 beta。[随机回归](../audit_wbtest.mbt)验证 LRU 和恢复。 |
+| 持久化、恢复与续训 | [快照测试](../snapshot_wbtest.mbt)核对淘汰顺序和版本。[跨端回放](../tools/model-interop.cjs)校验续训与连续训练快照一致。[恢复测试](../tools/recovery.cjs)拒绝损坏模型并保留文件。 |
+| 故障排查与频次排名 | [结账示例](workflows.md)使用状态码配置，排名第一的 503 占 3/6。 |
+| 升级验证与只读匹配 | [匹配测试](../matching_test.mbt)核对命中和未知事件。[发布验证](../tools/release-check.cjs)比较只读操作前后的模型字节。 |
+| 历史日志结构化 | [端到端测试](../tools/workflows.cjs)验证 JSONL 的模板 ID、参数位置和原值，以及 CSV 频次。 |
+| 库、CLI、文件与标准输入 | [库示例](../README.md)、[原生冒烟测试](../tools/native-smoke.cjs)与 [CLI 集成测试](../cmd/cli.test.cjs)覆盖安装后的调用、标准输入训练、文件读取及 JSON 输出。 |
+| Drain3 对照、标注日志质量与性能 | [评估报告](evaluation.md)列出共享场景和十组标注数据的聚类指标。[实测报告](performance.md)提供相同样本的吞吐量、峰值内存与复测脚本。 |
+
+只读匹配中的未知表示当前模型未命中。模板淘汰、日志字段调整和历史样本不足都可能造成未命中。引擎处理单行文本，分布式采集、多行重组、存储检索和语义异常判定在申报范围之外。
+
 | 维度 | 可复核内容 |
 | --- | --- |
 | 功能完整性 | 演示从原始日志学习模板、提取变量、计数并识别新版未知日志。CLI 可保存模型、恢复继续学习、检查模型和输出 JSONL。 |
@@ -7,13 +36,15 @@
 | 可解释性 | [README](../README.md)说明路由、评分、掩码与边界。[评估记录](evaluation.md)给出数据出处、比较配置、性能范围及不足。 |
 | 用户体验 | CLI 自带 `--help`，可读文件或标准输入。示例数据可直接运行，未知事件有明确 JSONL 表示。 |
 
-## 演示步骤
+## 命令行演示
+
+在装有 MoonBit 和 Node.js 24 的新副本根目录操作。训练会写入以下演示模型，请使用空闲路径。
 
 ```sh
 moon build cmd/bridge --target js --release
-node cmd/moondrain.cjs train --input examples/orders.log --model _build/orders.json
-node cmd/moondrain.cjs match --input examples/next-release.log --model _build/orders.json
-node cmd/moondrain.cjs inspect --model _build/orders.json
+node cmd/moondrain.cjs train --input examples/orders.log --model _build/acceptance-orders.json
+node cmd/moondrain.cjs match --input examples/next-release.log --model _build/acceptance-orders.json
+node cmd/moondrain.cjs inspect --model _build/acceptance-orders.json
 node --test cmd/cli.test.cjs
 ```
 

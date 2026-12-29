@@ -165,6 +165,10 @@ def verify_differential():
             "shared_trace_steps": sum(len(lines) for _, lines in scenarios)}
 
 
+def log_rows(csv_text):
+    return [row for row in csv.DictReader(io.StringIO(csv_text)) if row["Content"].strip()]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--synthetic-only", action="store_true",
@@ -190,7 +194,7 @@ def main():
     for dataset in DATASETS:
         raw = source_bytes(dataset, fresh=options.fresh)
         csv_text = normalized_csv(raw)
-        rows = [row for row in csv.DictReader(io.StringIO(csv_text)) if row["Content"].strip()]
+        rows = log_rows(csv_text)
         lines = [row["Content"] for row in rows]
         labels = [row["EventId"] for row in rows]
         record = {
