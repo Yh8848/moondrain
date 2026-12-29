@@ -1,6 +1,8 @@
-import engine, { samples } from './engine.js';
+import engine, { samples, version } from './engine.js';
 
 const byId = id => document.getElementById(id);
+byId('version').textContent = 'v' + version;
+byId('version').href = 'https://github.com/Yh8848/moondrain/tree/v' + version;
 const form = document.querySelector('form');
 const historyInput = byId('history');
 const incoming = byId('incoming');

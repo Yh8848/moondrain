@@ -156,7 +156,7 @@ async fn run(args : Array[String]) -> Unit {
     return
   }
   if args.length() == 1 && args[0] == "--version" {
-    @stdio.stdout.text.write("moondrain 0.11.0\n")
+    @stdio.stdout.text.write("moondrain 0.12.0\n")
     return
   }
   let command = args[0]
